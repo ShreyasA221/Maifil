@@ -12,6 +12,7 @@
 *.p12
 key.properties
 maifil-starter.zip
+*.pdf
 
 # Flutter / Dart
 .dart_tool/

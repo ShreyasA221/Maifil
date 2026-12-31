@@ -3,7 +3,6 @@ package com.omen.maifil
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -12,53 +11,55 @@ import android.provider.DocumentsContract.Document
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.IOException
 import java.util.concurrent.Executors
 
 /**
- * Folder access through Android's own folder picker, which works the same for
- * internal storage and SD cards. Only read access is ever requested.
+ * Access to the song folder through Android's own folder picker, which works the
+ * same for internal storage and SD cards. Only read access is ever requested.
  */
 class MainActivity : AudioServiceActivity() {
-    private val main = Handler(Looper.getMainLooper())
     private var pendingPick: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val app = applicationContext
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "maifil/device")
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "maifil/folder")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "dataDir" -> result.success(app.filesDir.path)
-                    "pickFolder" -> pickFolder(result)
-                    "listAudio" -> {
-                        val uri = Uri.parse(call.arguments as String)
-                        inBackground(result) { listAudio(app, uri) }
+                    "pick" -> pick(result)
+                    "canRead" -> {
+                        val tree = Uri.parse(call.arguments as String)
+                        inBackground(result) {
+                            try {
+                                children(app, tree, DocumentsContract.getTreeDocumentId(tree))
+                                true
+                            } catch (e: Exception) {
+                                false
+                            }
+                        }
                     }
-                    "readInfo" -> {
-                        val uris = (call.arguments as List<*>).map { Uri.parse(it as String) }
-                        inBackground(result) { uris.map { readInfo(app, it) } }
+                    "release" -> {
+                        try {
+                            app.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(call.arguments as String),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        } catch (e: SecurityException) {
+                            // Access was already gone.
+                        }
+                        result.success(null)
                     }
                     else -> result.notImplemented()
                 }
             }
     }
 
-    private fun inBackground(result: MethodChannel.Result, work: () -> Any) {
-        worker.execute {
-            try {
-                val value = work()
-                main.post { result.success(value) }
-            } catch (e: Exception) {
-                main.post { result.error("device", e.message ?: e.toString(), null) }
-            }
-        }
-    }
-
-    private fun pickFolder(result: MethodChannel.Result) {
+    private fun pick(result: MethodChannel.Result) {
         pendingPick?.success(null)
         pendingPick = result
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            .putExtra(Intent.EXTRA_LOCAL_ONLY, true)
             .addFlags(
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
@@ -68,7 +69,7 @@ class MainActivity : AudioServiceActivity() {
             startActivityForResult(intent, PICK_FOLDER)
         } catch (e: Exception) {
             pendingPick = null
-            result.error("device", "This device has no folder picker.", null)
+            result.error("failed", e.message, null)
         }
     }
 
@@ -81,103 +82,79 @@ class MainActivity : AudioServiceActivity() {
         }
         val result = pendingPick ?: return
         pendingPick = null
-        val uri = data?.data
-        if (resultCode != Activity.RESULT_OK || uri == null) {
+        val tree = data?.data
+        if (resultCode != Activity.RESULT_OK || tree == null) {
             result.success(null)
             return
         }
-        try {
-            contentResolver.takePersistableUriPermission(
-                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-            result.success(mapOf("uri" to uri.toString(), "name" to folderName(uri)))
-        } catch (e: Exception) {
-            result.error("device", e.message ?: e.toString(), null)
-        }
+        val app = applicationContext
+        inBackground(result) { checkAndKeep(app, tree) }
     }
 
-    /** Document ids look like `primary:Music/Hindi`, or `1A2B-3C4D:` for a whole card. */
-    private fun folderName(tree: Uri): String {
-        val id = DocumentsContract.getTreeDocumentId(tree)
-        val name = id.substringAfterLast('/').substringAfterLast(':')
-        return name.ifEmpty { "SD card" }
-    }
+    private class Problem(val code: String) : Exception(code)
 
     companion object {
         private const val PICK_FOLDER = 4107
         private val worker = Executors.newSingleThreadExecutor()
-        private val audioName =
-            Regex(""".*\.(mp3|m4a|aac|flac|ogg|opus|wav|wma)""", RegexOption.IGNORE_CASE)
+        private val main = Handler(Looper.getMainLooper())
 
-        /**
-         * Every audio file below [tree]. Fails as a whole if any folder cannot be
-         * read, so a removed SD card never looks like an empty library.
-         */
-        private fun listAudio(context: Context, tree: Uri): List<Map<String, Any>> {
-            val found = ArrayList<Map<String, Any>>()
-            val folders = ArrayDeque<Pair<String, String>>()
-            folders.add(DocumentsContract.getTreeDocumentId(tree) to "")
-            val columns = arrayOf(
-                Document.COLUMN_DOCUMENT_ID,
-                Document.COLUMN_DISPLAY_NAME,
-                Document.COLUMN_MIME_TYPE,
-                Document.COLUMN_SIZE,
-                Document.COLUMN_LAST_MODIFIED,
+        private fun inBackground(result: MethodChannel.Result, work: () -> Any?) {
+            worker.execute {
+                try {
+                    val value = work()
+                    main.post { result.success(value) }
+                } catch (e: Exception) {
+                    val code = (e as? Problem)?.code ?: "failed"
+                    main.post { result.error(code, e.message, null) }
+                }
+            }
+        }
+
+        /** Access is only kept, so that it survives restarts, once the folder is right. */
+        private fun checkAndKeep(context: Context, tree: Uri): Map<String, String> {
+            val inside = children(context, tree, DocumentsContract.getTreeDocumentId(tree))
+            fun folder(name: String) =
+                inside.firstOrNull { it.second.equals(name, ignoreCase = true) }?.first
+                    ?: throw Problem("missing")
+            val artist = folder("ARTIST")
+            val geetmala = folder("GEETMALA")
+
+            // Songs are opened by name, without listing the folder. A few pickers,
+            // such as Downloads, number their files, and that cannot work.
+            val sample = children(context, tree, artist, limit = 1).firstOrNull()
+            if (sample != null && sample.first != "$artist/${sample.second}") {
+                throw Problem("unsupported")
+            }
+
+            context.contentResolver.takePersistableUriPermission(
+                tree, Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
-            while (folders.isNotEmpty()) {
-                val (folderId, prefix) = folders.removeFirst()
-                val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId)
-                val cursor = context.contentResolver.query(children, columns, null, null, null)
-                    ?: throw IOException("Cannot read folder $prefix")
-                cursor.use {
-                    while (it.moveToNext()) {
-                        val id = it.getString(0)
-                        val name = it.getString(1) ?: continue
-                        val type = it.getString(2) ?: ""
-                        if (name.startsWith(".")) continue
-                        if (type == Document.MIME_TYPE_DIR) {
-                            folders.add(id to "$prefix$name/")
-                        } else if (audioName.matches(name)) {
-                            found.add(
-                                mapOf(
-                                    "path" to prefix + name,
-                                    "uri" to DocumentsContract
-                                        .buildDocumentUriUsingTree(tree, id).toString(),
-                                    "size" to it.getLong(3),
-                                    "modified" to it.getLong(4),
-                                )
-                            )
-                        }
-                    }
+            return mapOf(
+                "uri" to tree.toString(),
+                "artistId" to artist,
+                "geetmalaId" to geetmala,
+            )
+        }
+
+        /** Id and name of what is directly inside a folder. */
+        private fun children(
+            context: Context,
+            tree: Uri,
+            folderId: String,
+            limit: Int = Int.MAX_VALUE,
+        ): List<Pair<String, String>> {
+            val found = ArrayList<Pair<String, String>>()
+            val cursor = context.contentResolver.query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId),
+                arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME),
+                null, null, null
+            ) ?: throw Problem("failed")
+            cursor.use {
+                while (found.size < limit && it.moveToNext()) {
+                    found.add(it.getString(0) to (it.getString(1) ?: ""))
                 }
             }
             return found
-        }
-
-        private fun readInfo(context: Context, uri: Uri): Map<String, Any?> {
-            val reader = MediaMetadataRetriever()
-            return try {
-                reader.setDataSource(context, uri)
-                val ms = reader
-                    .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
-                    ?.toLongOrNull()
-                mapOf(
-                    "title" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE),
-                    "artist" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST),
-                    "album" to reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM),
-                    "composer" to
-                        reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_COMPOSER),
-                    "ms" to ms,
-                )
-            } catch (e: Exception) {
-                mapOf("damaged" to true)
-            } finally {
-                try {
-                    reader.release()
-                } catch (e: Exception) {
-                    // Nothing useful to do.
-                }
-            }
         }
     }
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'artwork.dart';
 import 'now_playing_screen.dart';
 import 'scope.dart';
 
@@ -15,11 +16,7 @@ class MiniPlayer extends StatelessWidget {
       valueListenable: player.current,
       builder: (context, song, _) {
         if (song == null) return const SizedBox.shrink();
-        final d = song.details;
-        final about = [
-          ?d.film,
-          if (d.singers.isNotEmpty) d.singers.join(', '),
-        ].join(' · ');
+        final about = song.about;
         return Material(
           color: colors.surface,
           child: SafeArea(
@@ -43,8 +40,12 @@ class MiniPlayer extends StatelessWidget {
                 ),
                 ListTile(
                   onTap: () => open(context, const NowPlayingScreen()),
+                  leading: SizedBox.square(
+                    dimension: 44,
+                    child: Artwork.song(song),
+                  ),
                   title: Text(
-                    d.title,
+                    song.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
+import '../folder.dart';
 import '../player.dart';
 
 /// Gives every screen the app state and the player.
@@ -26,3 +27,21 @@ void open(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
 String songCount(int n) => n == 1 ? '1 song' : '$n songs';
+
+/// Opens the folder picker, and explains when the choice was wrong.
+Future<void> chooseFolder(BuildContext context) async {
+  final app = Scope.of(context).app;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await app.pickFolder();
+  } on FolderProblem catch (e) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          duration: const Duration(seconds: 8),
+        ),
+      );
+  }
+}

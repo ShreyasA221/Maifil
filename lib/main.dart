@@ -1,33 +1,38 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_state.dart';
-import 'device.dart';
+import 'folder.dart';
 import 'player.dart';
+import 'stations.dart';
 import 'store.dart';
 import 'theme.dart';
-import 'ui/home_screen.dart';
 import 'ui/scope.dart';
+import 'ui/setup_screen.dart';
+import 'ui/stations_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final device = AndroidDevice();
-  final store = Store(await device.dataDir());
+  final access = AndroidFolderAccess();
+  final store = Store(await access.dataDir());
   final app = AppState(
-    device: device,
+    access: access,
     store: store,
-    catalogueJson: await rootBundle.loadString('assets/catalogue.json'),
+    stations: parseStations(
+      await rootBundle.loadString('assets/stations.json'),
+    ),
   );
+  await app.load();
   final output = JustAudioOutput();
-  final player = Player(output, store);
+  final player = Player(output, store, (file) => app.folder!.uriOf(file))
+    ..onTrouble = app.check;
   await MediaControls.attach(player, output);
   runApp(MaifilApp(app: app, player: player));
 
-  await app.start();
-  await player.restore(app.libraries.expand((l) => l.songs));
-  await app.rescanAll();
+  if (app.folder != null) {
+    await app.check();
+    await player.restore(app.stations);
+  }
 }
 
 class MaifilApp extends StatefulWidget {
@@ -42,14 +47,12 @@ class MaifilApp extends StatefulWidget {
 
 class _MaifilAppState extends State<MaifilApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
-  late final _lifecycle = AppLifecycleListener(
-    onHide: widget.player.savePosition,
-  );
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
     super.initState();
-    _lifecycle;
+    _lifecycle = AppLifecycleListener(onHide: widget.player.savePosition);
     widget.player.message.addListener(_showMessage);
   }
 
@@ -73,13 +76,19 @@ class _MaifilAppState extends State<MaifilApp> {
   Widget build(BuildContext context) => Scope(
     app: widget.app,
     player: widget.player,
-    child: MaterialApp(
-      title: 'Maifil',
-      debugShowCheckedModeBanner: false,
-      scaffoldMessengerKey: _messenger,
-      theme: maifilTheme(Brightness.light),
-      darkTheme: maifilTheme(Brightness.dark),
-      home: const HomeScreen(),
+    child: ListenableBuilder(
+      listenable: widget.app,
+      builder: (context, _) => MaterialApp(
+        title: 'Maifil',
+        debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: _messenger,
+        theme: maifilTheme(Brightness.light),
+        darkTheme: maifilTheme(Brightness.dark),
+        themeMode: widget.app.theme,
+        home: widget.app.folder == null
+            ? const SetupScreen()
+            : const StationsScreen(),
+      ),
     ),
   );
 }

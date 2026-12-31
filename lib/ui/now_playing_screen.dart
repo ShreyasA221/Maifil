@@ -1,53 +1,68 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../player.dart';
+import 'artwork.dart';
 import 'scope.dart';
-import 'song_row.dart';
 
 class NowPlayingScreen extends StatelessWidget {
   const NowPlayingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scope = Scope.of(context);
-    final player = scope.player;
+    final player = Scope.of(context).player;
     final theme = Theme.of(context);
     return ValueListenableBuilder(
       valueListenable: player.current,
       builder: (context, song, _) {
         if (song == null) return const Scaffold();
-        final library = scope.app.libraries
-            .where((l) => l.songs.any((s) => s.key == song.key))
-            .firstOrNull;
         return Scaffold(
-          appBar: AppBar(
-            title: Text(library?.name ?? ''),
-            actions: [FavouriteButton(song), const SizedBox(width: 8)],
-          ),
+          appBar: AppBar(title: Text(player.station.value?.name ?? '')),
           body: SafeArea(
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 640),
                 child: Column(
                   children: [
+                    // Takes whatever height the rest leaves.
                     Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.all(24),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Artwork.song(song, radius: 20),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                      child: Column(
                         children: [
                           Text(
-                            song.details.title,
-                            style: theme.textTheme.headlineMedium,
+                            song.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.headlineSmall,
                           ),
-                          const SizedBox(height: 16),
-                          if (library != null)
-                            for (final link in linksOf(library, song))
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(link.icon),
-                                title: Text(link.name),
-                                subtitle: Text(link.label),
-                                onTap: () => link.go(context),
+                          for (final line in [
+                            ?song.film,
+                            if (song.singers.isNotEmpty)
+                              song.singers.join(', '),
+                          ])
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                line,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                               ),
+                            ),
                         ],
                       ),
                     ),

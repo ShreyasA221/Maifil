@@ -6,7 +6,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 
-import 'core/library.dart';
+import 'stations.dart';
 import 'store.dart';
 
 /// Plays one file at a time. Replaced by a fake in tests.
@@ -24,9 +24,9 @@ abstract interface class AudioOutput {
 
 enum QueueRepeat { off, all, one }
 
-/// The queue, and what happens at the end of each song.
+/// Plays through one station, and decides what follows each song.
 class Player {
-  Player(this.output, this._store, {Random? random})
+  Player(this.output, this._store, this._uriOf, {Random? random})
     : _random = random ?? Random() {
     output.finished.listen((_) => _finished());
     output.position.addListener(_savePositionSometimes);
@@ -37,36 +37,48 @@ class Player {
 
   final AudioOutput output;
   final Store _store;
+
+  /// Where a song file is. Asked every time, as the folder can be changed.
+  final String Function(String file) _uriOf;
   final Random _random;
 
+  final station = ValueNotifier<Station?>(null);
   final current = ValueNotifier<Song?>(null);
   final shuffle = ValueNotifier(false);
   final repeat = ValueNotifier(QueueRepeat.off);
 
+  /// Whether stations are shown and played A to Z or in songlist order.
+  final alphabetical = ValueNotifier(true);
+
   /// Something to tell the user, such as a file that would not open.
   final message = ValueNotifier<String?>(null);
 
-  List<Song> _list = const [];
+  /// Called when songs stop opening, which usually means the folder is gone.
+  VoidCallback? onTrouble;
+
   List<Song> _queue = const [];
   int _at = 0;
   int _load = 0;
   int _failures = 0;
   bool _opened = false;
+
+  /// Where to start a song that has not opened yet, such as after a restart
+  /// without the SD card.
+  Duration _startAt = Duration.zero;
   Duration _saved = Duration.zero;
 
-  /// Plays [list], starting at [first] or, when shuffling, anywhere.
-  Future<void> playList(List<Song> list, {Song? first, bool? shuffled}) async {
-    if (list.isEmpty) return;
+  /// Starts at [first] or, without it, at the top or anywhere when shuffling.
+  Future<void> playStation(Station from, {Song? first, bool? shuffled}) async {
     if (shuffled != null) shuffle.value = shuffled;
-    _list = List.of(list);
+    station.value = from;
     _failures = 0;
     _arrange(first);
-    _saveQueue();
+    _saveSettings();
     await _open(play: true);
   }
 
   void _arrange(Song? first) {
-    _queue = List.of(_list);
+    _queue = List.of(station.value!.inOrder(alphabetical: alphabetical.value));
     if (shuffle.value) {
       _queue.shuffle(_random);
       if (first != null) {
@@ -85,7 +97,7 @@ class Player {
     if (_opened) return output.play();
     if (_queue.isEmpty) return;
     _failures = 0;
-    await _open(play: true);
+    await _open(play: true, at: _startAt);
   }
 
   Future<void> next() => _step(1);
@@ -116,7 +128,14 @@ class Player {
 
   void toggleShuffle() {
     shuffle.value = !shuffle.value;
-    if (_list.isNotEmpty) _arrange(current.value);
+    if (station.value != null) _arrange(current.value);
+    _saveSettings();
+  }
+
+  /// The song that is on keeps playing; what follows it changes.
+  void setAlphabetical(bool value) {
+    alphabetical.value = value;
+    if (station.value != null && !shuffle.value) _arrange(current.value);
     _saveSettings();
   }
 
@@ -130,10 +149,11 @@ class Player {
     final song = _queue[_at];
     final load = ++_load;
     _opened = false;
+    _startAt = at;
     current.value = song;
-    for (final uri in [song.uri, ?song.spareUri]) {
+    for (final file in [song.file, ?song.altFile]) {
       try {
-        await output.load(uri, at);
+        await output.load(_uriOf(file), at);
         if (load != _load) return; // Another song was chosen meanwhile.
         _failures = 0;
         _opened = true;
@@ -142,28 +162,19 @@ class Player {
         return;
       } catch (e) {
         if (load != _load) return;
-        debugPrint('Cannot open ${song.path}: $e');
+        debugPrint('Cannot open $file: $e');
       }
     }
     if (!play) return;
     _failures++;
-    if (_failures >= 3 || _queue.length == 1) {
-      message.value = _failures >= 3
-          ? 'Songs are not opening. Check that the folder is still there.'
-          : 'Could not open "${song.details.title}".';
+    if (_failures >= 3) {
+      message.value = 'Songs are not opening. Check the song folder.';
+      onTrouble?.call();
       await output.pause();
       return;
     }
-    message.value =
-        'Could not open "${song.details.title}". Skipped to the next song.';
+    message.value = 'Could not open "${song.title}". Skipped to the next song.';
     await _step(1);
-  }
-
-  /// Shows edited details without interrupting the music.
-  void refresh(Song Function(Song) latest) {
-    _list = [for (final s in _list) latest(s)];
-    _queue = [for (final s in _queue) latest(s)];
-    if (current.value case final song?) current.value = latest(song);
   }
 
   void _savePositionSometimes() {
@@ -174,43 +185,45 @@ class Player {
 
   void savePosition() {
     final song = current.value;
-    if (song == null) return;
     // While a song is opening, the position still belongs to the one before.
-    if (_opened) _writePosition(song, output.position.value);
+    if (song != null && _opened) _writePosition(song, output.position.value);
   }
 
   void _writePosition(Song song, Duration at) {
     _saved = at;
-    _store.write('position', {'key': song.key, 'ms': at.inMilliseconds});
-  }
-
-  void _saveQueue() {
-    _saveSettings();
-    _store.write('queue', [for (final s in _list) s.key]);
+    _store.write('position', {
+      'station': station.value!.name,
+      'file': song.file,
+      'ms': at.inMilliseconds,
+    });
   }
 
   void _saveSettings() => _store.write('player', {
     'shuffle': shuffle.value,
     'repeat': repeat.value.name,
+    'alphabetical': alphabetical.value,
   });
 
-  /// Brings back the last song and position, paused.
-  Future<void> restore(Iterable<Song> songs) async {
+  /// Brings back the last station, song and position, paused.
+  Future<void> restore(List<Station> stations) async {
     final settings = await _store.read('player');
     final position = await _store.read('position');
-    final queue = await _store.read('queue');
-    if (current.value != null) return; // He has already started a song.
+    if (current.value != null) return; // He has already started a station.
     if (settings is Map) {
       shuffle.value = settings['shuffle'] == true;
+      alphabetical.value = settings['alphabetical'] != false;
       repeat.value =
           QueueRepeat.values.asNameMap()[settings['repeat']] ?? QueueRepeat.off;
     }
     if (position is! Map) return;
-    final byKey = {for (final s in songs) s.key: s};
-    final song = byKey[position['key']];
-    if (song == null) return;
-    _list = [for (final key in queue as List? ?? const []) ?byKey[key]];
-    if (!_list.contains(song)) _list = [song];
+    final from = stations
+        .where((s) => s.name == position['station'])
+        .firstOrNull;
+    final song = from?.songs
+        .where((s) => s.file == position['file'])
+        .firstOrNull;
+    if (from == null || song == null) return;
+    station.value = from;
     _arrange(song);
     await _open(
       play: false,
@@ -292,13 +305,12 @@ class MediaControls extends BaseAudioHandler {
   void _sendSong() {
     final song = _player.current.value;
     if (song == null) return;
-    final d = song.details;
     mediaItem.add(
       MediaItem(
-        id: song.key,
-        title: d.title,
-        artist: d.singers.isEmpty ? null : d.singers.join(', '),
-        album: d.film ?? d.folder,
+        id: song.file,
+        title: song.title,
+        artist: song.singers.isEmpty ? null : song.singers.join(', '),
+        album: song.film ?? _player.station.value?.name,
         duration: _output.length.value == Duration.zero
             ? null
             : _output.length.value,

@@ -1,6 +1,6 @@
 # Maifil
 
-Private, offline Android music player that sorts songs by film, singer and music director. See [CLAUDE.md](CLAUDE.md) for the full plan.
+Private, offline Android player for a Carvaan song collection. Tap a station and it plays. See [CLAUDE.md](CLAUDE.md) for the full plan.
 
 ## Develop
 
@@ -9,8 +9,6 @@ flutter pub get
 flutter analyze
 flutter test
 ```
-
-`lib/core` is plain Dart (normaliser, tag cleaning, matcher) and must not import Flutter.
 
 ## Signing key (once)
 
