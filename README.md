@@ -14,17 +14,25 @@ flutter test
 
 Every build must use the same key, or Android refuses the update. Keep a backup of the file and password outside this repo: a lost key means uninstalling, which loses app data.
 
-1. Create the key in Git Bash, in a folder outside this repo. Use letters and digits only for the password:
+1. Create the key in the `android` folder:
 
    ```
    keytool -genkeypair -keystore maifil.jks -storetype PKCS12 -alias maifil -keyalg RSA -keysize 4096 -validity 20000 -dname "CN=Maifil"
-   base64 -w0 maifil.jks > maifil.txt
    ```
 
-2. In GitHub, open Settings > Secrets and variables > Actions and add:
-   - `KEYSTORE_BASE64`: the contents of `maifil.txt`
-   - `KEYSTORE_PASSWORD`: the password
+2. Create `android/key.properties`. Git ignores both files.
 
-3. Delete `maifil.txt`.
+   ```
+   storeFile=maifil.jks
+   storePassword=YOUR_PASSWORD
+   keyAlias=maifil
+   keyPassword=YOUR_PASSWORD
+   ```
 
-Each push then builds an APK, listed under Artifacts on the workflow run.
+## Build
+
+```
+flutter build apk --release
+```
+
+The APK is `build/app/outputs/flutter-apk/app-release.apk`. Without `key.properties` it is unsigned and will not install.

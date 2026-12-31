@@ -6,7 +6,7 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// Written by CI from GitHub Secrets. Never committed.
+// Holds the signing key's password. Never committed. See README.md.
 val keyFile = rootProject.file("key.properties")
 val key = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use { load(it) } }
 

@@ -68,7 +68,7 @@ On a tab, show stations beside the songs. On a phone, use separate screens.
 - Suggested packages: `just_audio` with `audio_service`. Check that current versions work together.
 - Android restricts file access by path. Prove on a real device that the saved folder still plays after a restart, including from an SD card, before building the rest.
 - Never rename, move or delete the user's files. Never commit audio files or signing keys.
-- GitHub Actions should run analyze and tests and build a release APK on every push. Sign every build with the same key, kept in GitHub Secrets, or updates will not install over the old version.
+- He builds the APK himself. No GitHub Actions. Sign every build with the same key (`android/key.properties`, never committed), or updates will not install over the old version.
 
 ## Build order
 
