@@ -1,0 +1,39 @@
+# Never commit audio or signing material
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.wav
+*.aac
+*.opus
+*.wma
+*.jks
+*.keystore
+*.p12
+key.properties
+maifil-starter.zip
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+*.log
+app.*.symbols
+app.*.map.json
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+.claude/settings.local.json
+
+# Android
+/android/.gradle/
+/android/captures/
+/android/local.properties
+/android/app/debug
+/android/app/profile
+/android/app/release
