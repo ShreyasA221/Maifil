@@ -10,7 +10,7 @@ import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'station_songs.dart';
 
-/// Movies, then every station under its group. Tapping a station opens its
+/// Every station under its group, with Movies first under More. Tapping a station opens its
 /// songs without playing: beside the stations on a tab, on a screen of its own
 /// on a phone.
 class StationsScreen extends StatefulWidget {
@@ -95,6 +95,14 @@ class _StationsScreenState extends State<StationsScreen> {
                                 onTap: (s) => _tap(s, wide: true),
                               ),
                             ),
+                            VerticalDivider(
+                              width: 17,
+                              thickness: 1,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant
+                                  .withValues(alpha: 0.35),
+                            ),
                             Expanded(
                               child: _movies
                                   ? _MoviesPane(
@@ -161,22 +169,23 @@ class _Stations extends StatelessWidget {
     for (final s in app.stations) {
       (groups[s.group] ??= []).add(s);
     }
-    return LayoutBuilder(
-      builder: (context, box) {
-        final columns = browseColumns(context, box.maxWidth - 2 * browseEdge);
-        Widget section(List<Widget> children) => SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: browseEdge),
-          sliver: SliverGrid(
-            gridDelegate: columns,
-            delegate: SliverChildListDelegate(children),
-          ),
-        );
+    final columns = browseColumns(context);
+    Widget section(List<Widget> children) => SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: browseEdge),
+      sliver: SliverGrid(
+        gridDelegate: columns,
+        delegate: SliverChildListDelegate(children),
+      ),
+    );
 
-        return CustomScrollView(
-          primary: false,
-          slivers: [
-            const SliverPadding(padding: EdgeInsets.only(top: 4)),
-            section([
+    return CustomScrollView(
+      primary: false,
+      slivers: [
+        const SliverPadding(padding: EdgeInsets.only(top: 4)),
+        for (final MapEntry(key: group, value: stations) in groups.entries) ...[
+          SliverToBoxAdapter(child: BrowseHeading(group)),
+          section([
+            if (group == 'More')
               BrowseItem(
                 art: const IconArt(Icons.movie_outlined),
                 title: 'Movies',
@@ -184,25 +193,18 @@ class _Stations extends StatelessWidget {
                 marked: moviesMarked,
                 onTap: onMovies,
               ),
-            ]),
-            for (final MapEntry(key: group, value: stations)
-                in groups.entries) ...[
-              SliverToBoxAdapter(child: BrowseHeading(group)),
-              section([
-                for (final s in stations)
-                  BrowseItem(
-                    art: IconArt(stationIcon(s)),
-                    title: s.name,
-                    subtitle: songCount(s.songs.length),
-                    marked: s == marked,
-                    onTap: () => onTap(s),
-                  ),
-              ]),
-            ],
-            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
-          ],
-        );
-      },
+            for (final s in stations)
+              BrowseItem(
+                art: IconArt(stationIcon(s)),
+                title: s.name,
+                subtitle: songCount(s.songs.length),
+                marked: s == marked,
+                onTap: () => onTap(s),
+              ),
+          ]),
+        ],
+        const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+      ],
     );
   }
 }

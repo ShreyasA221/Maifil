@@ -124,66 +124,58 @@ class _SearchScreenState extends State<SearchScreen> {
       ),
     );
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        final columns = browseColumns(
-          context,
-          box.maxWidth - browseEdge - QuickScroll.strip,
-        );
-        List<Widget> section(String name, Iterable<Station> found) => [
-          SliverToBoxAdapter(child: BrowseHeading(name)),
-          SliverPadding(
-            // Kept clear for the scrollbar, as in the other lists.
-            padding: const EdgeInsets.only(
-              left: browseEdge,
-              right: QuickScroll.strip,
-            ),
-            sliver: SliverGrid(
-              gridDelegate: columns,
-              delegate: SliverChildListDelegate([
-                for (final s in found) stationItem(s),
-              ]),
-            ),
-          ),
-        ];
-        return Scrollbar(
-          controller: _scroll,
-          child: CustomScrollView(
-            controller: _scroll,
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              if (found.stations.isNotEmpty)
-                ...section('Stations', found.stations),
-              if (films.isNotEmpty) ...section('Movies', films),
-              if (more > 0)
-                SliverToBoxAdapter(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton(
-                      onPressed: () => setState(() => _allFilms = true),
-                      child: Text('Show $more more'),
-                    ),
-                  ),
+    final columns = browseColumns(context);
+    List<Widget> section(String name, Iterable<Station> found) => [
+      SliverToBoxAdapter(child: BrowseHeading(name)),
+      SliverPadding(
+        // Kept clear for the scrollbar, as in the other lists.
+        padding: const EdgeInsets.only(
+          left: browseEdge,
+          right: QuickScroll.strip,
+        ),
+        sliver: SliverGrid(
+          gridDelegate: columns,
+          delegate: SliverChildListDelegate([
+            for (final s in found) stationItem(s),
+          ]),
+        ),
+      ),
+    ];
+    return Scrollbar(
+      controller: _scroll,
+      child: CustomScrollView(
+        controller: _scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          if (found.stations.isNotEmpty) ...section('Stations', found.stations),
+          if (films.isNotEmpty) ...section('Movies', films),
+          if (more > 0)
+            SliverToBoxAdapter(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _allFilms = true),
+                  child: Text('Show $more more'),
                 ),
-              if (found.songs.isNotEmpty) ...[
-                const SliverToBoxAdapter(child: BrowseHeading('Songs')),
-                SliverPadding(
-                  padding: const EdgeInsets.only(
-                    left: browseEdge,
-                    right: QuickScroll.strip,
-                    bottom: 20,
-                  ),
-                  sliver: SliverGrid.builder(
-                    gridDelegate: columns,
-                    itemCount: found.songs.length,
-                    itemBuilder: (_, i) => songItem(found.songs[i]),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      },
+              ),
+            ),
+          if (found.songs.isNotEmpty) ...[
+            const SliverToBoxAdapter(child: BrowseHeading('Songs')),
+            SliverPadding(
+              padding: const EdgeInsets.only(
+                left: browseEdge,
+                right: QuickScroll.strip,
+                bottom: 20,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: columns,
+                itemCount: found.songs.length,
+                itemBuilder: (_, i) => songItem(found.songs[i]),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

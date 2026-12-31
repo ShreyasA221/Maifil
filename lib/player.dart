@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import 'stations.dart';
@@ -16,6 +17,9 @@ abstract interface class AudioOutput {
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration to);
+
+  /// Turns the phone's own music volume up, or down when negative.
+  Future<void> changeVolume(int steps);
   ValueListenable<bool> get playing;
   ValueListenable<Duration> get position;
   ValueListenable<Duration> get length;
@@ -109,6 +113,9 @@ class Player {
   Future<void> previous() => output.position.value > const Duration(seconds: 4)
       ? output.seek(Duration.zero)
       : _step(-1);
+
+  /// The song before, however far in this one is.
+  Future<void> previousSong() => _step(-1);
 
   Future<void> _step(int by) async {
     if (_queue.isEmpty) return;
@@ -286,6 +293,11 @@ class JustAudioOutput implements AudioOutput {
 
   @override
   Future<void> seek(Duration to) => _player.seek(to);
+
+  static const _phone = MethodChannel('maifil/volume');
+
+  @override
+  Future<void> changeVolume(int steps) => _phone.invokeMethod('change', steps);
 }
 
 /// Connects [Player] to the lock screen, notification and headphone buttons.

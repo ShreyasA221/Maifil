@@ -16,6 +16,7 @@ import 'package:maifil/ui/settings_screen.dart';
 import 'package:maifil/ui/setup_screen.dart';
 import 'package:maifil/ui/station_songs.dart';
 import 'package:maifil/ui/stations_screen.dart';
+import 'package:maifil/ui/swipe_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'fakes.dart';
@@ -59,6 +60,16 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 150));
     });
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openMovies(WidgetTester tester) async {
+    await tester.dragUntilVisible(
+      find.text('Movies'),
+      find.byType(CustomScrollView),
+      const Offset(0, -80),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Movies'));
   }
 
   /// The letter or number beside the scrollbar, while it is showing.
@@ -251,7 +262,7 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size: size);
       await setUpFolder(tester);
-      await tap(tester, find.text('Movies'));
+      await openMovies(tester);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Search'));
@@ -272,10 +283,10 @@ void main() {
       expect(more, findsNothing);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
+      await tester.dragUntilVisible(
         find.text('Lata Mangeshkar'),
-        80,
-        scrollable: find.byType(Scrollable).first,
+        find.byType(CustomScrollView),
+        const Offset(0, 80),
       );
       await tester.pumpAndSettle();
       await tap(tester, find.text('Lata Mangeshkar'));
@@ -300,7 +311,7 @@ void main() {
   ) async {
     await start(tester);
     await setUpFolder(tester);
-    await tap(tester, find.text('Movies'));
+    await openMovies(tester);
     expect(find.byType(MoviesScreen), findsOneWidget);
     expect(player.station.value, isNull);
 
@@ -329,7 +340,7 @@ void main() {
   ) async {
     await start(tester, size: const Size(1280, 800));
     await setUpFolder(tester);
-    await tap(tester, find.text('Movies'));
+    await openMovies(tester);
     await tap(tester, find.text(app.movies.first.name));
     expect(player.station.value, isNull);
     expect(
@@ -343,25 +354,73 @@ void main() {
     expect(find.byType(StationsScreen), findsOneWidget);
   });
 
-  testWidgets('stations and songs are in two equal columns', (tester) async {
+  for (final width in [360.0, 700.0, 1280.0]) {
+    testWidgets('two equal columns at width ${width.round()}', (tester) async {
+      await start(tester, size: Size(width, 800));
+      await setUpFolder(tester);
+      List<Rect> check(Type list) {
+        final items = find.descendant(
+          of: find.byType(list),
+          matching: find.byType(BrowseItem),
+        );
+        final all = [
+          for (final e in items.evaluate())
+            tester.getRect(find.byWidget(e.widget)),
+        ];
+        for (final item in all) {
+          expect(item.width, moreOrLessEquals(all.first.width));
+          expect(item.height, moreOrLessEquals(all.first.height));
+        }
+        expect({for (final item in all) item.left.round()}, hasLength(2));
+        return all;
+      }
+
+      final home = check(CustomScrollView);
+      await tap(tester, find.text('Lata Mangeshkar').first);
+      expect(check(BrowseList).first.height, home.first.height);
+    });
+  }
+
+  testWidgets('swiping changes the song and the volume', (tester) async {
     await start(tester);
     await setUpFolder(tester);
-    List<Rect> check() {
-      final all = [
-        for (final e in find.byType(BrowseItem).evaluate())
-          tester.getRect(find.byWidget(e.widget)),
-      ];
-      for (final item in all) {
-        expect(item.width, moreOrLessEquals(all.first.width));
-        expect(item.height, moreOrLessEquals(all.first.height));
-      }
-      expect({for (final item in all) item.left.round()}, hasLength(2));
-      return all;
+    await tap(tester, find.text('Lata Mangeshkar'));
+    await tap(tester, find.text('Play'));
+    final songs = stations.first.inOrder(alphabetical: true);
+    final output = player.output as FakeOutput;
+
+    Future<void> swipe(Finder on, Offset by) async {
+      await tester.runAsync(() async {
+        await tester.drag(on, by);
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+      });
+      await tester.pumpAndSettle();
     }
 
-    final home = check();
-    await tap(tester, find.text('Lata Mangeshkar'));
-    expect(check().first.height, home.first.height);
+    Future<void> check(Finder on) async {
+      expect(player.current.value, songs[0]);
+      await swipe(on, const Offset(-150, 0));
+      expect(player.current.value, songs[1]);
+      // Goes back even when well into the song.
+      output.position.value = const Duration(minutes: 1);
+      await swipe(on, const Offset(150, 0));
+      expect(player.current.value, songs[0]);
+      await swipe(on, const Offset(-40, 0));
+      expect(player.current.value, songs[0]);
+
+      output.volume = 0;
+      await swipe(on, const Offset(0, -120));
+      expect(output.volume, greaterThan(2));
+      await swipe(on, const Offset(0, 120));
+      expect(output.volume, 0);
+      expect(player.current.value, songs[0]);
+    }
+
+    await check(find.byType(ListTile));
+    expect(find.byType(Slider), findsNothing);
+    await tap(tester, find.byType(ListTile));
+    expect(find.byType(Slider), findsOneWidget);
+    await check(find.byType(SwipeControls));
   });
 
   testWidgets('phone: search plays a song, and opens a film', (tester) async {

@@ -4,6 +4,7 @@ import 'artwork.dart';
 import 'now_playing_screen.dart';
 import 'play_icon.dart';
 import 'scope.dart';
+import 'swipe_controls.dart';
 
 /// Stays at the bottom of every screen except Now playing.
 class MiniPlayer extends StatelessWidget {
@@ -39,43 +40,49 @@ class MiniPlayer extends StatelessWidget {
                     );
                   },
                 ),
-                ListTile(
-                  onTap: () => open(context, const NowPlayingScreen()),
-                  leading: SizedBox.square(
-                    dimension: 44,
-                    child: CoverArt(song),
-                  ),
-                  title: Text(
-                    song.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: about.isEmpty
-                      ? null
-                      : Text(
-                          about,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                SwipeControls(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 8,
+                    ),
+                    onTap: () => open(context, const NowPlayingScreen()),
+                    leading: SizedBox.square(
+                      dimension: 44,
+                      child: CoverArt(song),
+                    ),
+                    title: Text(
+                      song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: about.isEmpty
+                        ? null
+                        : Text(
+                            about,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder(
+                          valueListenable: player.output.playing,
+                          builder: (_, playing, _) => IconButton(
+                            tooltip: playing ? 'Pause' : 'Play',
+                            iconSize: 32,
+                            color: colors.primary,
+                            onPressed: player.toggle,
+                            icon: PlayIcon(player),
+                          ),
                         ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      ValueListenableBuilder(
-                        valueListenable: player.output.playing,
-                        builder: (_, playing, _) => IconButton(
-                          tooltip: playing ? 'Pause' : 'Play',
-                          iconSize: 32,
-                          color: colors.primary,
-                          onPressed: player.toggle,
-                          icon: PlayIcon(player),
+                        IconButton(
+                          tooltip: 'Next',
+                          onPressed: player.next,
+                          icon: const Icon(Icons.skip_next),
                         ),
-                      ),
-                      IconButton(
-                        tooltip: 'Next',
-                        onPressed: player.next,
-                        icon: const Icon(Icons.skip_next),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

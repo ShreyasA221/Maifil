@@ -6,6 +6,7 @@ import 'artwork.dart';
 import 'play_icon.dart';
 import 'scope.dart';
 import 'station_songs.dart';
+import 'swipe_controls.dart';
 
 class NowPlayingScreen extends StatelessWidget {
   const NowPlayingScreen({super.key});
@@ -28,40 +29,56 @@ class NowPlayingScreen extends StatelessWidget {
                   children: [
                     // Takes whatever height the rest leaves.
                     Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-                        child: Center(
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: CoverArt(song, radius: 20),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-                      child: Column(
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.headlineSmall,
-                          ),
-                          if (song.film case final film?)
-                            _Film(film, movie: app.movieOf(song)),
-                          if (song.singers.isNotEmpty)
-                            Text(
-                              song.singers.join(', '),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                      child: SwipeControls(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  8,
+                                  24,
+                                  20,
+                                ),
+                                child: Center(
+                                  child: AspectRatio(
+                                    aspectRatio: 1,
+                                    child: CoverArt(song, radius: 20),
+                                  ),
+                                ),
                               ),
                             ),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    song.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: theme.textTheme.headlineSmall,
+                                  ),
+                                  if (song.film case final film?)
+                                    _Film(film, movie: app.movieOf(song)),
+                                  if (song.singers.isNotEmpty)
+                                    Text(
+                                      song.singers.join(', '),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.bodyLarge
+                                          ?.copyWith(
+                                            color: theme
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     _SeekBar(player.output),

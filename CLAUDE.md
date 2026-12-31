@@ -39,10 +39,10 @@ The devotional stations (Shakti, Spiritual) and Sufi are left out on purpose. Th
 ## Screens
 
 1. **Stations (home):** every station in the list, under its group heading. Tapping one opens it and must not start playing; only Play, Shuffle or a song does. Films are the same.
-   A **Movies** entry above the stations opens every film (film songs only), A to Z or most songs first. A film works like a station. Stations, films, songs and search results all use one two-column list (more columns on a tab). He rejected tiles and a choice of views, so do not bring them back.
+   A **Movies** entry, first in the More group, opens every film (film songs only), A to Z or most songs first. A film works like a station. Stations, films, songs and search results all use one two-column list, two columns on every screen width. He rejected tiles and a choice of views, so do not bring them back.
    A search button finds stations, films and songs (by title, film or singer), with loose spelling. A song found this way plays on into its singer's station. Do not remove search.
 2. **Station:** its songs, A to Z by default or in songlist order, with play and shuffle. Tapping a song plays from there in the order shown. Geetmala always keeps songlist order. The scrollbar is always visible, can be dragged, and shows the letter (or song number) it has reached.
-3. **Now playing:** the cover picture inside the song file, or a plain grey record (he rejected initials and coloured tiles), title, film (tapping it opens that film), singers, seek, previous, next, shuffle, repeat. A mini player sits at the bottom of the other screens.
+3. **Now playing:** the cover picture inside the song file, or a plain grey record (he rejected initials and coloured tiles), title, film (tapping it opens that film), singers, seek, previous, next, shuffle, repeat. A mini player sits at the bottom of the other screens. On both, swiping left or right changes the song, and up or down changes the phone's volume.
 4. **Settings:** change song folder, and theme (light, dark, system).
 
 Next and previous move within the station. Remember the last station, song and position, and offer to resume on launch without playing by itself.
@@ -63,7 +63,7 @@ Clean Material 3 with Roboto, neutral surfaces and one blue accent. He rejected 
 | Secondary text | `#5C6066` | `#A9ADB3` |
 | Primary | `#0B57D0` | `#A8C7FA` |
 
-On a tab, show stations beside the songs. On a phone, use separate screens.
+On a tab, show stations beside the songs, with a line between them. On a phone, use separate screens.
 
 ## Technical notes
 

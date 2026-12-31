@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'quick_scroll.dart';
@@ -7,11 +5,11 @@ import 'quick_scroll.dart';
 /// Space at the edges of a list.
 const browseEdge = 8.0;
 
-/// The one layout for stations, films and songs: a list in two equal columns on
-/// a phone, and two more for each further phone's width.
-SliverGridDelegate browseColumns(BuildContext context, double width) =>
+/// The one layout for stations, films and songs: a list in two equal columns,
+/// whatever the width of the screen.
+SliverGridDelegate browseColumns(BuildContext context) =>
     SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: 2 * max(1, (width / 400).round()),
+      crossAxisCount: 2,
       crossAxisSpacing: 6,
       mainAxisSpacing: 6,
       mainAxisExtent: 14 + MediaQuery.textScalerOf(context).scale(54),
@@ -53,25 +51,15 @@ class _BrowseListState extends State<BrowseList> {
   Widget build(BuildContext context) => QuickScroll(
     controller: _scroll,
     labelAt: (at) => widget.labelAt((at * (widget.count - 1)).round()),
-    child: LayoutBuilder(
-      builder: (context, box) => GridView.builder(
-        key: PageStorageKey(widget.storageId),
-        controller: _scroll,
-        // The scrollbar has an empty strip to itself, wide enough that a thumb
-        // reaching for it never lands on a song.
-        padding: const EdgeInsets.fromLTRB(
-          browseEdge,
-          4,
-          QuickScroll.strip,
-          20,
-        ),
-        gridDelegate: browseColumns(
-          context,
-          box.maxWidth - browseEdge - QuickScroll.strip,
-        ),
-        itemCount: widget.count,
-        itemBuilder: widget.itemBuilder,
-      ),
+    child: GridView.builder(
+      key: PageStorageKey(widget.storageId),
+      controller: _scroll,
+      // The scrollbar has an empty strip to itself, wide enough that a thumb
+      // reaching for it never lands on a song.
+      padding: const EdgeInsets.fromLTRB(browseEdge, 4, QuickScroll.strip, 20),
+      gridDelegate: browseColumns(context),
+      itemCount: widget.count,
+      itemBuilder: widget.itemBuilder,
     ),
   );
 }

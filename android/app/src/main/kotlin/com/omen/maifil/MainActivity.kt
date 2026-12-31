@@ -3,6 +3,7 @@ package com.omen.maifil
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
@@ -24,6 +25,11 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val app = applicationContext
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "maifil/volume")
+            .setMethodCallHandler { call, result ->
+                changeVolume(app, call.arguments as Int)
+                result.success(null)
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "maifil/folder")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -155,6 +161,18 @@ class MainActivity : AudioServiceActivity() {
                 } catch (e: Exception) {
                     // Nothing useful to do.
                 }
+            }
+        }
+
+        /** Same as the phone's volume keys, with Android's own volume bar shown. */
+        private fun changeVolume(context: Context, steps: Int) {
+            val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val direction =
+                if (steps > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
+            repeat(Math.abs(steps)) {
+                audio.adjustStreamVolume(
+                    AudioManager.STREAM_MUSIC, direction, AudioManager.FLAG_SHOW_UI
+                )
             }
         }
 

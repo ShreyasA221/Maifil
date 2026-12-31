@@ -44,6 +44,7 @@ class FakeOutput implements AudioOutput {
   final broken = <String>{};
   bool allBroken = false;
   final loaded = <String>[];
+  int volume = 0;
   final ended = StreamController<void>.broadcast();
 
   @override
@@ -68,4 +69,6 @@ class FakeOutput implements AudioOutput {
   Future<void> pause() async => playing.value = false;
   @override
   Future<void> seek(Duration to) async => position.value = to;
+  @override
+  Future<void> changeVolume(int steps) async => volume += steps;
 }
