@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'artwork.dart';
 import 'now_playing_screen.dart';
+import 'play_icon.dart';
 import 'scope.dart';
 
 /// Stays at the bottom of every screen except Now playing.
@@ -42,7 +43,7 @@ class MiniPlayer extends StatelessWidget {
                   onTap: () => open(context, const NowPlayingScreen()),
                   leading: SizedBox.square(
                     dimension: 44,
-                    child: Artwork.song(song),
+                    child: CoverArt(song),
                   ),
                   title: Text(
                     song.title,
@@ -66,7 +67,7 @@ class MiniPlayer extends StatelessWidget {
                           iconSize: 32,
                           color: colors.primary,
                           onPressed: player.toggle,
-                          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                          icon: PlayIcon(player),
                         ),
                       ),
                       IconButton(

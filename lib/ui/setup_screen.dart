@@ -8,6 +8,7 @@ class SetupScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final app = Scope.of(context).app;
     final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
@@ -26,10 +27,30 @@ class SetupScreen extends StatelessWidget {
                     style: theme.textTheme.bodyLarge,
                   ),
                   const SizedBox(height: 24),
-                  FilledButton.icon(
-                    onPressed: () => chooseFolder(context),
-                    icon: const Icon(Icons.folder_open),
-                    label: const Text('Choose song folder'),
+                  ListenableBuilder(
+                    listenable: app,
+                    builder: (context, _) => app.checking
+                        ? const Row(
+                            children: [
+                              SizedBox.square(
+                                dimension: 24,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 3,
+                                ),
+                              ),
+                              SizedBox(width: 16),
+                              Expanded(
+                                child: Text(
+                                  'Checking your song folder. This can take a few seconds.',
+                                ),
+                              ),
+                            ],
+                          )
+                        : FilledButton.icon(
+                            onPressed: () => chooseFolder(context),
+                            icon: const Icon(Icons.folder_open),
+                            label: const Text('Choose song folder'),
+                          ),
                   ),
                 ],
               ),

@@ -33,7 +33,15 @@ Future<void> chooseFolder(BuildContext context) async {
   final app = Scope.of(context).app;
   final messenger = ScaffoldMessenger.of(context);
   try {
-    await app.pickFolder();
+    if (await app.pickFolder()) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Song folder is ready. Tap a station to play.'),
+          ),
+        );
+    }
   } on FolderProblem catch (e) {
     messenger
       ..hideCurrentSnackBar()

@@ -31,7 +31,7 @@ Future<void> main() async {
 
   if (app.folder != null) {
     await app.check();
-    await player.restore(app.stations);
+    await player.restore([...app.stations, ...app.movies]);
   }
 }
 

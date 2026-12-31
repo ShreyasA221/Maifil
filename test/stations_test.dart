@@ -64,6 +64,20 @@ void main() {
     }
   });
 
+  test('movies hold every film song once, and no albums', () {
+    final movies = moviesOf(stations);
+    expect(movies, hasLength(1023));
+    final songs = [for (final m in movies) ...m.songs];
+    expect(songs, hasLength(2822));
+    expect(songs.toSet(), hasLength(2822));
+    expect(
+      movies.singleWhere((m) => m.name.startsWith('Woh Kaun Thi')).songs.length,
+      greaterThan(1),
+    );
+    final ghazals = stations.singleWhere((s) => s.name == 'Ghazal').songs;
+    expect(songs.toSet().intersection(ghazals.toSet()), isEmpty);
+  });
+
   test('file addresses are built from the chosen folder', () {
     expect(
       cardFolder.uriOf('ARTIST/40000031Chupchup Khade Ho.mp3'),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:maifil/folder.dart';
 import 'package:maifil/player.dart';
@@ -15,6 +16,9 @@ class FakeAccess implements FolderAccess {
 
   final String dir;
   Object? nextPick;
+
+  /// Holds the picker's answer back, as a slow phone would.
+  Completer<void>? slow;
   bool readable = true;
   final released = <String>[];
 
@@ -22,6 +26,7 @@ class FakeAccess implements FolderAccess {
   Future<String> dataDir() async => dir;
   @override
   Future<SongFolder?> pick() async {
+    await slow?.future;
     final pick = nextPick;
     if (pick is FolderProblem) throw pick;
     return pick as SongFolder?;
@@ -29,6 +34,8 @@ class FakeAccess implements FolderAccess {
 
   @override
   Future<bool> canRead(SongFolder folder) async => readable;
+  @override
+  Future<Uint8List?> cover(String uri) async => null;
   @override
   Future<void> release(SongFolder folder) async => released.add(folder.uri);
 }

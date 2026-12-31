@@ -3,6 +3,7 @@ package com.omen.maifil
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -38,6 +39,10 @@ class MainActivity : AudioServiceActivity() {
                                 false
                             }
                         }
+                    }
+                    "cover" -> {
+                        val song = Uri.parse(call.arguments as String)
+                        inBackground(result) { cover(app, song) }
                     }
                     "release" -> {
                         try {
@@ -134,6 +139,23 @@ class MainActivity : AudioServiceActivity() {
                 "artistId" to artist,
                 "geetmalaId" to geetmala,
             )
+        }
+
+        /** The picture stored inside a song file, if there is one. */
+        private fun cover(context: Context, song: Uri): ByteArray? {
+            val reader = MediaMetadataRetriever()
+            return try {
+                reader.setDataSource(context, song)
+                reader.embeddedPicture
+            } catch (e: Exception) {
+                null
+            } finally {
+                try {
+                    reader.release()
+                } catch (e: Exception) {
+                    // Nothing useful to do.
+                }
+            }
         }
 
         /** Id and name of what is directly inside a folder. */

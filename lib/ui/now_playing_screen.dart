@@ -1,15 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../player.dart';
+import '../stations.dart';
 import 'artwork.dart';
+import 'play_icon.dart';
 import 'scope.dart';
+import 'station_songs.dart';
 
 class NowPlayingScreen extends StatelessWidget {
   const NowPlayingScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final player = Scope.of(context).player;
+    final Scope(:app, :player) = Scope.of(context);
     final theme = Theme.of(context);
     return ValueListenableBuilder(
       valueListenable: player.current,
@@ -30,7 +33,7 @@ class NowPlayingScreen extends StatelessWidget {
                         child: Center(
                           child: AspectRatio(
                             aspectRatio: 1,
-                            child: Artwork.song(song, radius: 20),
+                            child: CoverArt(song, radius: 20),
                           ),
                         ),
                       ),
@@ -46,21 +49,16 @@ class NowPlayingScreen extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: theme.textTheme.headlineSmall,
                           ),
-                          for (final line in [
-                            ?song.film,
-                            if (song.singers.isNotEmpty)
+                          if (song.film case final film?)
+                            _Film(film, movie: app.movieOf(song)),
+                          if (song.singers.isNotEmpty)
+                            Text(
                               song.singers.join(', '),
-                          ])
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                line,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodyLarge?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -76,6 +74,41 @@ class NowPlayingScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The film or album. A film opens all of its songs, without changing what is
+/// playing.
+class _Film extends StatelessWidget {
+  const _Film(this.name, {required this.movie});
+
+  final String name;
+  final Station? movie;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final movie = this.movie;
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodyLarge?.copyWith(
+          color: movie == null
+              ? theme.colorScheme.onSurfaceVariant
+              : theme.colorScheme.primary,
+        ),
+      ),
+    );
+    if (movie == null) return text;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: () => open(context, StationScreen(movie)),
+      child: text,
     );
   }
 }
@@ -173,7 +206,7 @@ class _Buttons extends StatelessWidget {
               tooltip: playing ? 'Pause' : 'Play',
               iconSize: 44,
               onPressed: player.toggle,
-              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+              icon: PlayIcon(player),
             ),
             IconButton(
               tooltip: 'Next',

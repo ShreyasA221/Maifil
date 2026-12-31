@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,8 @@ import 'package:maifil/main.dart';
 import 'package:maifil/player.dart';
 import 'package:maifil/stations.dart';
 import 'package:maifil/store.dart';
+import 'package:maifil/ui/browse.dart';
+import 'package:maifil/ui/movies_screen.dart';
 import 'package:maifil/ui/quick_scroll.dart';
 import 'package:maifil/ui/settings_screen.dart';
 import 'package:maifil/ui/setup_screen.dart';
@@ -52,6 +55,14 @@ void main() {
   Future<void> tap(WidgetTester tester, Finder what) async {
     await tester.runAsync(() async {
       await tester.tap(what);
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> show(WidgetTester tester, BrowseView view) async {
+    await tester.runAsync(() async {
+      app.setView(view);
       await Future<void>.delayed(const Duration(milliseconds: 150));
     });
     await tester.pumpAndSettle();
@@ -103,6 +114,43 @@ void main() {
     access.readable = true;
     await tap(tester, find.text('Try again'));
     expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('shows that the folder is being checked', (tester) async {
+    await start(tester);
+    access
+      ..nextPick = cardFolder
+      ..slow = Completer();
+    await tester.runAsync(() => tester.tap(find.text('Choose song folder')));
+    await tester.pump();
+    expect(find.textContaining('Checking your song folder'), findsOneWidget);
+    expect(find.text('Choose song folder'), findsNothing);
+    await tester.runAsync(() async {
+      access.slow!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+    });
+    await tester.pump();
+    expect(find.byType(StationsScreen), findsOneWidget);
+    expect(find.textContaining('Song folder is ready'), findsOneWidget);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('touching the scrollbar strip never plays a song', (
+    tester,
+  ) async {
+    await start(tester);
+    await setUpFolder(tester);
+    await tap(tester, find.text('Lata Mangeshkar'));
+    final before = player.current.value;
+    final bar = tester.getRect(find.byType(Scrollbar));
+    for (final x in [4.0, 20.0, 44.0]) {
+      for (var y = 10.0; y < bar.height; y += 40) {
+        await tester.tapAt(bar.topRight + Offset(-x, y));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(player.current.value, before);
   });
 
   testWidgets('settings change the folder and the theme', (tester) async {
@@ -202,7 +250,22 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size: size);
       await setUpFolder(tester);
+      for (final view in [BrowseView.small, BrowseView.list, BrowseView.big]) {
+        await show(tester, view);
+        await tap(tester, find.text('Movies'));
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
+      await tester.scrollUntilVisible(
+        find.text('Lata Mangeshkar'),
+        80,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       await tap(tester, find.text('Lata Mangeshkar'));
+      for (final view in [BrowseView.small, BrowseView.list, BrowseView.big]) {
+        await show(tester, view);
+      }
       final longest = stations.first.songs.reduce(
         (a, b) =>
             a.title.length + a.about.length >= b.title.length + b.about.length
@@ -218,6 +281,72 @@ void main() {
       expect(find.byType(Slider), findsOneWidget);
     });
   }
+
+  testWidgets('phone: movies open, sort and play like stations', (
+    tester,
+  ) async {
+    await start(tester);
+    await setUpFolder(tester);
+    await tap(tester, find.text('Movies'));
+    expect(find.byType(MoviesScreen), findsOneWidget);
+    expect(player.station.value, isNull);
+
+    await tap(tester, find.byIcon(Icons.sort));
+    await tap(tester, find.text('Most songs first'));
+    await tap(tester, find.text('Hum Aapke Hain Koun'));
+    expect(find.byType(StationScreen), findsOneWidget);
+    expect(player.station.value!.songs, hasLength(12));
+
+    // From a Lata song, its film opens without changing what plays.
+    final lata = stations.first;
+    final song = lata.songs.firstWhere((s) => s.film == 'Barsaat');
+    await tester.runAsync(() => player.playStation(lata, first: song));
+    await tester.pumpAndSettle();
+    await tap(tester, find.byType(LinearProgressIndicator).last);
+    await tap(tester, find.byType(ListTile).last);
+    await tap(tester, find.text('Barsaat'));
+    expect(find.widgetWithText(AppBar, 'Barsaat'), findsOneWidget);
+    expect(player.station.value, lata);
+  });
+
+  testWidgets('tab: films open beside the stations, and back returns', (
+    tester,
+  ) async {
+    await start(tester, size: const Size(1280, 800));
+    await setUpFolder(tester);
+    await tap(tester, find.text('Movies'));
+    await tap(tester, find.text(app.movies.first.name));
+    expect(player.station.value, app.movies.first);
+    expect(find.byType(StationSongs), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(Movies), findsOneWidget);
+    expect(find.byType(StationsScreen), findsOneWidget);
+  });
+
+  testWidgets('the chosen view is used everywhere and remembered', (
+    tester,
+  ) async {
+    await start(tester);
+    await setUpFolder(tester);
+    for (final (name, view) in [
+      ('Small tiles', BrowseView.small),
+      ('List', BrowseView.list),
+    ]) {
+      await tap(tester, find.byTooltip('View'));
+      await tap(tester, find.text(name));
+      expect(app.view, view);
+      await tap(tester, find.text('Lata Mangeshkar'));
+      expect(
+        tester.widget<BrowseTile>(find.byType(BrowseTile).first).view,
+        view,
+      );
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+    await start(tester);
+    expect(app.view, BrowseView.list);
+  });
 
   testWidgets('tab: songs appear beside the stations', (tester) async {
     await start(tester, size: const Size(1280, 800));

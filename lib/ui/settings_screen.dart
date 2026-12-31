@@ -20,10 +20,19 @@ class SettingsScreen extends StatelessWidget {
               leading: const Icon(Icons.folder_outlined),
               title: const Text('Change song folder'),
               subtitle: Text(
-                app.reachable
+                app.checking
+                    ? 'Checking the folder'
+                    : app.reachable
                     ? app.folder!.name
                     : '${app.folder!.name}\nCannot be opened right now',
               ),
+              trailing: app.checking
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    )
+                  : null,
+              enabled: !app.checking,
               onTap: () => chooseFolder(context),
             ),
             const Padding(

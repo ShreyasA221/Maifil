@@ -61,6 +61,9 @@ abstract interface class FolderAccess {
   /// Whether the folder can be read right now.
   Future<bool> canRead(SongFolder folder);
 
+  /// The cover picture inside a song file, or null without one.
+  Future<Uint8List?> cover(String uri);
+
   /// Gives up access to a folder that is no longer used.
   Future<void> release(SongFolder folder);
 }
@@ -89,6 +92,10 @@ class AndroidFolderAccess implements FolderAccess {
   @override
   Future<bool> canRead(SongFolder folder) async =>
       await _channel.invokeMethod<bool>('canRead', folder.uri) ?? false;
+
+  @override
+  Future<Uint8List?> cover(String uri) =>
+      _channel.invokeMethod<Uint8List>('cover', uri);
 
   @override
   Future<void> release(SongFolder folder) =>

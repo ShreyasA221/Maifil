@@ -50,6 +50,9 @@ class Player {
   /// Whether stations are shown and played A to Z or in songlist order.
   final alphabetical = ValueNotifier(true);
 
+  /// True while a song is being opened.
+  final loading = ValueNotifier(false);
+
   /// Something to tell the user, such as a file that would not open.
   final message = ValueNotifier<String?>(null);
 
@@ -151,12 +154,14 @@ class Player {
     _opened = false;
     _startAt = at;
     current.value = song;
+    loading.value = true;
     for (final file in [song.file, ?song.altFile]) {
       try {
         await output.load(_uriOf(file), at);
         if (load != _load) return; // Another song was chosen meanwhile.
         _failures = 0;
         _opened = true;
+        loading.value = false;
         _writePosition(song, at);
         if (play) await output.play();
         return;
@@ -165,9 +170,13 @@ class Player {
         debugPrint('Cannot open $file: $e');
       }
     }
-    if (!play) return;
+    if (!play) {
+      loading.value = false;
+      return;
+    }
     _failures++;
     if (_failures >= 3) {
+      loading.value = false;
       message.value = 'Songs are not opening. Check the song folder.';
       onTrouble?.call();
       await output.pause();
@@ -193,6 +202,7 @@ class Player {
     _saved = at;
     _store.write('position', {
       'station': station.value!.name,
+      'group': station.value!.group,
       'file': song.file,
       'ms': at.inMilliseconds,
     });
@@ -217,7 +227,11 @@ class Player {
     }
     if (position is! Map) return;
     final from = stations
-        .where((s) => s.name == position['station'])
+        .where(
+          (s) =>
+              s.name == position['station'] &&
+              (position['group'] ?? s.group) == s.group,
+        )
         .firstOrNull;
     final song = from?.songs
         .where((s) => s.file == position['file'])

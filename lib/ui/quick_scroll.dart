@@ -13,6 +13,9 @@ class QuickScroll extends StatefulWidget {
     required this.child,
   });
 
+  /// Room to leave free of anything that can be tapped.
+  static const strip = 48.0;
+
   final ScrollController controller;
 
   /// The label for a point in the list, from 0 at the top to 1 at the end.
@@ -77,7 +80,7 @@ class _QuickScrollState extends State<QuickScroll> {
                         constraints: const BoxConstraints(minWidth: _bubble),
                         margin: EdgeInsets.only(
                           top: max(0, middle - _bubble / 2),
-                          right: 28,
+                          right: QuickScroll.strip + 4,
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         decoration: BoxDecoration(

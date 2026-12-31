@@ -9,7 +9,6 @@ environment:
 dependencies:
   audio_service: ^0.18.19
   audio_session: ^0.2.4
-  collection: ^1.19.1
   flutter:
     sdk: flutter
   just_audio: ^0.10.6

@@ -44,6 +44,11 @@ class Station {
   /// In songlist order.
   final List<Song> songs;
 
+  static const movies = 'Movies';
+
+  /// One film rather than a Carvaan station.
+  bool get isMovie => group == movies;
+
   /// Geetmala titles nearly all start with "Commentary", so A to Z would not
   /// help there. It keeps its broadcast order.
   bool get canSort => name != 'Geetmala';
@@ -54,6 +59,35 @@ class Station {
   List<Song> inOrder({required bool alphabetical}) =>
       alphabetical && canSort ? _byTitle : songs;
 }
+
+/// Each film as a station of its own, A to Z. Ghazals, instrumentals, classical
+/// and Geetmala are left out: what they call a film is usually an album.
+List<Station> moviesOf(List<Station> stations) {
+  final notFilms = {
+    for (final s in stations)
+      if (s.group == 'More') ...s.songs,
+  };
+  final films = <String, (String, Set<Song>)>{};
+  for (final station in stations) {
+    for (final song in station.songs) {
+      final film = song.film;
+      if (film == null || notFilms.contains(song)) continue;
+      // "Woh Kaun Thi" and "Woh Kaun Thi ?" are one film.
+      final key = film.toLowerCase().replaceAll(_notWord, '');
+      films.putIfAbsent(key, () => (film, {})).$2.add(song);
+    }
+  }
+  return [
+    for (final (name, songs) in films.values)
+      Station(
+        name: name,
+        group: Station.movies,
+        songs: List.unmodifiable(songs),
+      ),
+  ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
+final _notWord = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 
 List<Station> parseStations(String source) {
   final json = jsonDecode(source) as Map<String, dynamic>;
