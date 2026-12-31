@@ -1,5 +1,5 @@
 name: maifil
-description: "Private, offline player for a Carvaan song collection. Tap a station and it plays."
+description: "Private, offline player for a Carvaan song collection. Pick a station and play."
 publish_to: 'none'
 version: 0.1.0+1
 

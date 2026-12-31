@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_state.dart';
 import '../stations.dart';
 import 'artwork.dart';
 import 'browse.dart';
@@ -11,9 +10,9 @@ import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'station_songs.dart';
 
-/// Movies, then every station under its group. Tapping a station plays it and
-/// opens its songs: beside the stations on a tab, on a screen of its own on a
-/// phone.
+/// Movies, then every station under its group. Tapping a station opens its
+/// songs without playing: beside the stations on a tab, on a screen of its own
+/// on a phone.
 class StationsScreen extends StatefulWidget {
   const StationsScreen({super.key});
 
@@ -27,7 +26,7 @@ class _StationsScreenState extends State<StationsScreen> {
   bool _movies = false;
 
   void _tap(Station station, {required bool wide}) {
-    startStation(context, station);
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
     setState(() {
       _chosen = station;
       _movies = false;
@@ -70,7 +69,6 @@ class _StationsScreenState extends State<StationsScreen> {
                   onPressed: _search,
                   icon: const Icon(Icons.search),
                 ),
-                const ViewButton(),
                 IconButton(
                   tooltip: 'Settings',
                   onPressed: () => open(context, const SettingsScreen()),
@@ -156,17 +154,6 @@ class _Stations extends StatelessWidget {
   final VoidCallback onMovies;
   final ValueChanged<Station> onTap;
 
-  /// Spreads tiles so that rows differ by at most one, and no group ends in a
-  /// gap.
-  static Iterable<List<Station>> _rows(List<Station> all, int columns) sync* {
-    final rows = (all.length / columns).ceil();
-    var at = 0;
-    for (var row = 0; row < rows; row++) {
-      final size = ((all.length - at) / (rows - row)).ceil();
-      yield all.sublist(at, at += size);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = Scope.of(context).app;
@@ -174,168 +161,48 @@ class _Stations extends StatelessWidget {
     for (final s in app.stations) {
       (groups[s.group] ??= []).add(s);
     }
-    return ListenableBuilder(
-      listenable: app,
-      builder: (context, _) => LayoutBuilder(
-        builder: (context, box) {
-          final view = app.view;
-          final columns = columnsFor(view, box.maxWidth - 32);
-          final gap = switch (view) {
-            BrowseView.big => 7.0,
-            BrowseView.small => 4.0,
-            BrowseView.list => 3.0,
-          };
-          return ListView(
-            primary: false,
-            padding: EdgeInsets.fromLTRB(16 - gap, 4, 16 - gap, 24),
-            children: [
-              Padding(
-                padding: EdgeInsets.all(gap),
-                child: _StationTile(
-                  view: view,
-                  icon: Icons.movie_outlined,
-                  name: 'Movies',
-                  count: app.movies.length,
-                  marked: moviesMarked,
-                  onTap: onMovies,
-                ),
-              ),
-              for (final MapEntry(key: group, value: stations)
-                  in groups.entries) ...[
-                Padding(
-                  padding: EdgeInsets.fromLTRB(gap + 4, 18, gap, 8),
-                  child: Text(
-                    group,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                for (final row in _rows(stations, columns))
-                  Row(
-                    children: [
-                      for (final s in row)
-                        Expanded(
-                          child: Padding(
-                            padding: EdgeInsets.all(gap),
-                            child: _StationTile(
-                              view: view,
-                              icon: stationIcon(s),
-                              name: s.name,
-                              count: s.songs.length,
-                              marked: s == marked,
-                              onTap: () => onTap(s),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _StationTile extends StatelessWidget {
-  const _StationTile({
-    required this.view,
-    required this.icon,
-    required this.name,
-    required this.count,
-    required this.marked,
-    required this.onTap,
-  });
-
-  final BrowseView view;
-  final IconData icon;
-  final String name;
-  final int count;
-  final bool marked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final scaler = MediaQuery.textScalerOf(context);
-    final ink = marked ? colors.onSecondaryContainer : colors.onSurface;
-    final faint = marked ? ink : colors.onSurfaceVariant;
-    final big = view == BrowseView.big;
-    final list = view == BrowseView.list;
-
-    final picture = Icon(icon, size: big ? 32 : 22, color: faint);
-    final number = Text(
-      '$count',
-      style: TextStyle(fontSize: big ? 14 : 12, color: faint),
-    );
-    final label = Text(
-      name,
-      maxLines: list ? 1 : 2,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: view == BrowseView.small ? 13 : 16,
-        height: 1.25,
-        fontWeight: FontWeight.w500,
-        color: ink,
-      ),
-    );
-
-    return Material(
-      color: marked ? colors.secondaryContainer : colors.surface,
-      borderRadius: BorderRadius.circular(big ? 18 : 12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          height: switch (view) {
-            BrowseView.big => 84 + scaler.scale(42),
-            BrowseView.small => 52 + scaler.scale(34),
-            BrowseView.list => 28 + scaler.scale(24),
-          },
-          padding: EdgeInsets.all(
-            big
-                ? 16
-                : list
-                ? 12
-                : 10,
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = browseColumns(context, box.maxWidth - 2 * browseEdge);
+        Widget section(List<Widget> children) => SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: browseEdge),
+          sliver: SliverGrid(
+            gridDelegate: columns,
+            delegate: SliverChildListDelegate(children),
           ),
-          child: list
-              ? Row(
-                  children: [
-                    picture,
-                    const SizedBox(width: 14),
-                    Expanded(child: label),
-                    const SizedBox(width: 8),
-                    number,
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        picture,
-                        const SizedBox(width: 4),
-                        // Shrinks rather than overflows with very large text.
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: number,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.bottomLeft,
-                        child: label,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
+        );
+
+        return CustomScrollView(
+          primary: false,
+          slivers: [
+            const SliverPadding(padding: EdgeInsets.only(top: 4)),
+            section([
+              BrowseItem(
+                art: const IconArt(Icons.movie_outlined),
+                title: 'Movies',
+                subtitle: '${app.movies.length} films',
+                marked: moviesMarked,
+                onTap: onMovies,
+              ),
+            ]),
+            for (final MapEntry(key: group, value: stations)
+                in groups.entries) ...[
+              SliverToBoxAdapter(child: BrowseHeading(group)),
+              section([
+                for (final s in stations)
+                  BrowseItem(
+                    art: IconArt(stationIcon(s)),
+                    title: s.name,
+                    subtitle: songCount(s.songs.length),
+                    marked: s == marked,
+                    onTap: () => onTap(s),
+                  ),
+              ]),
+            ],
+            const SliverPadding(padding: EdgeInsets.only(bottom: 24)),
+          ],
+        );
+      },
     );
   }
 }

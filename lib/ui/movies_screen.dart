@@ -15,15 +15,10 @@ class MoviesScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Movies'),
-      actions: const [ViewButton(), MovieOrderButton()],
+      actions: const [MovieOrderButton()],
     ),
     bottomNavigationBar: const MiniPlayer(),
-    body: Movies(
-      onTap: (movie) {
-        startStation(context, movie);
-        open(context, StationScreen(movie));
-      },
-    ),
+    body: Movies(onTap: (movie) => open(context, StationScreen(movie))),
   );
 }
 
@@ -70,17 +65,16 @@ class Movies extends StatelessWidget {
                 : a.name.toLowerCase().compareTo(b.name.toLowerCase());
           });
         }
-        return BrowseGrid(
+        return BrowseList(
           storageId: 'movies/$fullest',
           count: movies.length,
           labelAt: (i) => fullest
               ? songCount(movies[i].songs.length)
               : movies[i].name[0].toUpperCase(),
-          itemBuilder: (context, i, view) => ValueListenableBuilder(
+          itemBuilder: (context, i) => ValueListenableBuilder(
             valueListenable: player.station,
-            builder: (context, playing, _) => BrowseTile(
-              view: view,
-              art: (radius) => RecordArt(radius: radius),
+            builder: (context, playing, _) => BrowseItem(
+              art: const RecordArt(),
               title: movies[i].name,
               subtitle: songCount(movies[i].songs.length),
               marked: movies[i] == playing,

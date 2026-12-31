@@ -7,9 +7,6 @@ import 'search.dart';
 import 'stations.dart';
 import 'store.dart';
 
-/// How stations, movies and songs are laid out.
-enum BrowseView { big, small, list }
-
 /// The chosen folder and how things are shown.
 class AppState extends ChangeNotifier {
   AppState({
@@ -49,7 +46,6 @@ class AppState extends ChangeNotifier {
   /// True from opening the folder picker until the choice has been checked.
   bool checking = false;
   ThemeMode theme = ThemeMode.system;
-  BrowseView view = BrowseView.big;
 
   /// Films with the most songs first, instead of A to Z.
   bool fullestMoviesFirst = false;
@@ -64,7 +60,6 @@ class AppState extends ChangeNotifier {
     if (settings is Map) {
       theme =
           ThemeMode.values.asNameMap()[settings['theme']] ?? ThemeMode.system;
-      view = BrowseView.values.asNameMap()[settings['view']] ?? BrowseView.big;
       fullestMoviesFirst = settings['fullestMoviesFirst'] == true;
     }
     notifyListeners();
@@ -135,11 +130,6 @@ class AppState extends ChangeNotifier {
     _saveSettings();
   }
 
-  void setView(BrowseView value) {
-    view = value;
-    _saveSettings();
-  }
-
   void setFullestMoviesFirst(bool value) {
     fullestMoviesFirst = value;
     _saveSettings();
@@ -149,7 +139,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     _store.write('settings', {
       'theme': theme.name,
-      'view': view.name,
       'fullestMoviesFirst': fullestMoviesFirst,
     });
   }

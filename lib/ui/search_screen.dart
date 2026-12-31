@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_state.dart';
 import '../search.dart';
 import '../stations.dart';
 import 'artwork.dart';
@@ -49,7 +48,6 @@ class _SearchScreenState extends State<SearchScreen> {
     if (isTab(context)) {
       Navigator.of(context).pop(station);
     } else {
-      startStation(context, station);
       open(context, StationScreen(station));
     }
   }
@@ -90,35 +88,10 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _results(BuildContext context, Found found) {
     final Scope(:app, :player) = Scope.of(context);
-    final colors = Theme.of(context).colorScheme;
     final films = _allFilms ? found.films : found.films.take(_fewFilms);
     final more = found.films.length - films.length;
 
-    Widget stationRow(Station s) => _Row(
-      art: (radius) => s.isMovie
-          ? RecordArt(radius: radius)
-          : Icon(stationIcon(s), color: colors.onSurfaceVariant),
-      title: s.name,
-      subtitle: songCount(s.songs.length),
-      onTap: () => _openStation(s),
-    );
-
-    final top = [
-      if (found.stations.isNotEmpty) const _Heading('Stations'),
-      for (final s in found.stations) stationRow(s),
-      if (films.isNotEmpty) const _Heading('Movies'),
-      for (final m in films) stationRow(m),
-      if (more > 0)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            onPressed: () => setState(() => _allFilms = true),
-            child: Text('Show $more more'),
-          ),
-        ),
-      if (found.songs.isNotEmpty) const _Heading('Songs'),
-    ];
-    if (top.isEmpty) {
+    if (found.stations.isEmpty && films.isEmpty && found.songs.isEmpty) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
@@ -126,76 +99,91 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
       );
     }
-    return Scrollbar(
-      controller: _scroll,
-      child: ListView.builder(
-        controller: _scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        // Kept clear for the scrollbar, as in the other lists.
-        padding: const EdgeInsets.only(right: QuickScroll.strip, bottom: 20),
-        itemCount: top.length + found.songs.length,
-        itemBuilder: (context, i) {
-          if (i < top.length) return top[i];
-          final song = found.songs[i - top.length];
-          return ValueListenableBuilder(
-            valueListenable: player.current,
-            builder: (context, current, _) => _Row(
-              art: (radius) => RecordArt(radius: radius),
-              title: song.title,
-              subtitle: song.about,
-              marked: current == song,
-              onTap: () {
-                FocusScope.of(context).unfocus();
-                ScaffoldMessenger.of(context).removeCurrentSnackBar();
-                current == song
-                    ? player.toggle()
-                    : player.playStation(app.stationOf(song), first: song);
-              },
-            ),
-          );
+
+    Widget stationItem(Station s) => BrowseItem(
+      art: s.isMovie ? const RecordArt() : IconArt(stationIcon(s)),
+      title: s.name,
+      subtitle: songCount(s.songs.length),
+      onTap: () => _openStation(s),
+    );
+
+    Widget songItem(Song song) => ValueListenableBuilder(
+      valueListenable: player.current,
+      builder: (context, current, _) => BrowseItem(
+        art: const RecordArt(),
+        title: song.title,
+        subtitle: song.about,
+        marked: current == song,
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+          current == song
+              ? player.toggle()
+              : player.playStation(app.stationOf(song), first: song);
         },
       ),
     );
+
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = browseColumns(
+          context,
+          box.maxWidth - browseEdge - QuickScroll.strip,
+        );
+        List<Widget> section(String name, Iterable<Station> found) => [
+          SliverToBoxAdapter(child: BrowseHeading(name)),
+          SliverPadding(
+            // Kept clear for the scrollbar, as in the other lists.
+            padding: const EdgeInsets.only(
+              left: browseEdge,
+              right: QuickScroll.strip,
+            ),
+            sliver: SliverGrid(
+              gridDelegate: columns,
+              delegate: SliverChildListDelegate([
+                for (final s in found) stationItem(s),
+              ]),
+            ),
+          ),
+        ];
+        return Scrollbar(
+          controller: _scroll,
+          child: CustomScrollView(
+            controller: _scroll,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              if (found.stations.isNotEmpty)
+                ...section('Stations', found.stations),
+              if (films.isNotEmpty) ...section('Movies', films),
+              if (more > 0)
+                SliverToBoxAdapter(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setState(() => _allFilms = true),
+                      child: Text('Show $more more'),
+                    ),
+                  ),
+                ),
+              if (found.songs.isNotEmpty) ...[
+                const SliverToBoxAdapter(child: BrowseHeading('Songs')),
+                SliverPadding(
+                  padding: const EdgeInsets.only(
+                    left: browseEdge,
+                    right: QuickScroll.strip,
+                    bottom: 20,
+                  ),
+                  sliver: SliverGrid.builder(
+                    gridDelegate: columns,
+                    itemCount: found.songs.length,
+                    itemBuilder: (_, i) => songItem(found.songs[i]),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
   }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
-  );
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.art,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-    this.marked = false,
-  });
-
-  final Widget Function(double radius) art;
-  final String title;
-  final String subtitle;
-  final bool marked;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 24 + MediaQuery.textScalerOf(context).scale(44),
-    child: BrowseTile(
-      view: BrowseView.list,
-      art: art,
-      title: title,
-      subtitle: subtitle,
-      marked: marked,
-      onTap: onTap,
-    ),
-  );
 }

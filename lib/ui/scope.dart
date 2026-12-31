@@ -41,7 +41,7 @@ Future<void> chooseFolder(BuildContext context) async {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text('Song folder is ready. Tap a station to play.'),
+            content: Text('Song folder is ready. Choose a station.'),
           ),
         );
     }

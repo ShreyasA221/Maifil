@@ -2,54 +2,24 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../app_state.dart';
 import 'quick_scroll.dart';
-import 'scope.dart';
 
-/// Big tiles, small tiles or a list. One choice for the whole app.
-class ViewButton extends StatelessWidget {
-  const ViewButton({super.key});
+/// Space at the edges of a list.
+const browseEdge = 8.0;
 
-  static const _views = {
-    BrowseView.big: (Icons.grid_view, 'Big tiles'),
-    BrowseView.small: (Icons.apps, 'Small tiles'),
-    BrowseView.list: (Icons.view_list, 'List'),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final app = Scope.of(context).app;
-    return ListenableBuilder(
-      listenable: app,
-      builder: (context, _) => PopupMenuButton<BrowseView>(
-        tooltip: 'View',
-        icon: Icon(_views[app.view]!.$1),
-        initialValue: app.view,
-        onSelected: app.setView,
-        itemBuilder: (_) => [
-          for (final MapEntry(key: view, value: (icon, name)) in _views.entries)
-            PopupMenuItem(
-              value: view,
-              child: Row(
-                children: [Icon(icon), const SizedBox(width: 12), Text(name)],
-              ),
-            ),
-        ],
-      ),
+/// The one layout for stations, films and songs: a list in two equal columns on
+/// a phone, and two more for each further phone's width.
+SliverGridDelegate browseColumns(BuildContext context, double width) =>
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: 2 * max(1, (width / 400).round()),
+      crossAxisSpacing: 6,
+      mainAxisSpacing: 6,
+      mainAxisExtent: 14 + MediaQuery.textScalerOf(context).scale(54),
     );
-  }
-}
 
-/// How many tiles fit side by side in [width].
-int columnsFor(BrowseView view, double width) => switch (view) {
-  BrowseView.big => max(2, (width / 190).round()),
-  BrowseView.small => max(3, (width / 125).round()),
-  BrowseView.list => 1,
-};
-
-/// A long run of tiles or rows with the draggable scrollbar.
-class BrowseGrid extends StatefulWidget {
-  const BrowseGrid({
+/// A long list with the draggable scrollbar.
+class BrowseList extends StatefulWidget {
+  const BrowseList({
     super.key,
     required this.storageId,
     required this.count,
@@ -64,14 +34,13 @@ class BrowseGrid extends StatefulWidget {
 
   /// What the bubble beside the scrollbar says at an item.
   final String Function(int index) labelAt;
-  final Widget Function(BuildContext context, int index, BrowseView view)
-  itemBuilder;
+  final IndexedWidgetBuilder itemBuilder;
 
   @override
-  State<BrowseGrid> createState() => _BrowseGridState();
+  State<BrowseList> createState() => _BrowseListState();
 }
 
-class _BrowseGridState extends State<BrowseGrid> {
+class _BrowseListState extends State<BrowseList> {
   final _scroll = ScrollController();
 
   @override
@@ -81,69 +50,44 @@ class _BrowseGridState extends State<BrowseGrid> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final app = Scope.of(context).app;
-    final text = MediaQuery.textScalerOf(context);
-    return ListenableBuilder(
-      listenable: app,
-      builder: (context, _) => QuickScroll(
+  Widget build(BuildContext context) => QuickScroll(
+    controller: _scroll,
+    labelAt: (at) => widget.labelAt((at * (widget.count - 1)).round()),
+    child: LayoutBuilder(
+      builder: (context, box) => GridView.builder(
+        key: PageStorageKey(widget.storageId),
         controller: _scroll,
-        labelAt: (at) => widget.labelAt((at * (widget.count - 1)).round()),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final view = app.view;
-            final list = view == BrowseView.list;
-            final gap = switch (view) {
-              BrowseView.big => 16.0,
-              BrowseView.small => 8.0,
-              BrowseView.list => 0.0,
-            };
-            // The scrollbar has an empty strip to itself, wide enough that a
-            // thumb reaching for it never lands on a song.
-            final left = list ? 0.0 : 16.0;
-            final width = box.maxWidth - left - QuickScroll.strip;
-            final columns = columnsFor(view, width);
-            final tile = (width - gap * (columns - 1)) / columns;
-            return GridView.builder(
-              key: PageStorageKey('${widget.storageId}/${view.name}'),
-              controller: _scroll,
-              padding: EdgeInsets.fromLTRB(left, 4, QuickScroll.strip, 20),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: gap,
-                mainAxisSpacing: gap,
-                mainAxisExtent: switch (view) {
-                  BrowseView.big => tile * 0.85 + 26 + text.scale(58),
-                  BrowseView.small => 64 + 14 + text.scale(48),
-                  BrowseView.list => 24 + text.scale(44),
-                },
-              ),
-              itemCount: widget.count,
-              itemBuilder: (context, i) => widget.itemBuilder(context, i, view),
-            );
-          },
+        // The scrollbar has an empty strip to itself, wide enough that a thumb
+        // reaching for it never lands on a song.
+        padding: const EdgeInsets.fromLTRB(
+          browseEdge,
+          4,
+          QuickScroll.strip,
+          20,
         ),
+        gridDelegate: browseColumns(
+          context,
+          box.maxWidth - browseEdge - QuickScroll.strip,
+        ),
+        itemCount: widget.count,
+        itemBuilder: widget.itemBuilder,
       ),
-    );
-  }
+    ),
+  );
 }
 
-/// A song or a film, as a tile or a row.
-class BrowseTile extends StatelessWidget {
-  const BrowseTile({
+/// A station, film or song.
+class BrowseItem extends StatelessWidget {
+  const BrowseItem({
     super.key,
-    required this.view,
     required this.art,
     required this.title,
     required this.subtitle,
-    required this.marked,
     required this.onTap,
+    this.marked = false,
   });
 
-  final BrowseView view;
-
-  /// Given a corner radius, as tiles and rows round it differently.
-  final Widget Function(double radius) art;
+  final Widget art;
   final String title;
   final String subtitle;
 
@@ -154,77 +98,66 @@ class BrowseTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final scaler = MediaQuery.textScalerOf(context);
     final ink = marked ? colors.onSecondaryContainer : colors.onSurface;
-    final big = view == BrowseView.big;
-    final list = view == BrowseView.list;
-
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: list
-          ? MainAxisAlignment.center
-          : MainAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          maxLines: list ? 1 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: switch (view) {
-              BrowseView.big => 15,
-              BrowseView.small => 12.5,
-              BrowseView.list => 16,
-            },
-            height: 1.25,
-            fontWeight: list && !marked ? null : FontWeight.w500,
-            color: ink,
-          ),
-        ),
-        if (subtitle.isNotEmpty)
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: view == BrowseView.small ? 11 : 13,
-              height: 1.4,
-              color: marked ? ink : colors.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-
     return Material(
       color: marked ? colors.secondaryContainer : colors.surface,
-      borderRadius: list ? null : BorderRadius.circular(big ? 16 : 12),
-      clipBehavior: list ? Clip.none : Clip.antiAlias,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: list
-            ? Padding(
-                padding: const EdgeInsets.only(left: 16),
-                child: Row(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(7, 0, 5, 0),
+          child: Row(
+            children: [
+              SizedBox.square(dimension: 38, child: art),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox.square(dimension: 48, child: art(8)),
-                    const SizedBox(width: 14),
-                    Expanded(child: text),
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.25,
+                        fontWeight: marked ? FontWeight.w500 : null,
+                        color: ink,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty)
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: marked ? ink : colors.onSurfaceVariant,
+                        ),
+                      ),
                   ],
                 ),
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: art(0)),
-                  Container(
-                    height: big ? 26 + scaler.scale(58) : 14 + scaler.scale(48),
-                    padding: big
-                        ? const EdgeInsets.fromLTRB(14, 12, 14, 8)
-                        : const EdgeInsets.fromLTRB(8, 7, 8, 5),
-                    child: text,
-                  ),
-                ],
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
+}
+
+/// The name above a group.
+class BrowseHeading extends StatelessWidget {
+  const BrowseHeading(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(browseEdge + 4, 18, browseEdge, 8),
+    child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+  );
 }

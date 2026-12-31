@@ -61,14 +61,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> show(WidgetTester tester, BrowseView view) async {
-    await tester.runAsync(() async {
-      app.setView(view);
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-    });
-    await tester.pumpAndSettle();
-  }
-
   /// The letter or number beside the scrollbar, while it is showing.
   String? bubble(WidgetTester tester) => tester
       .widgetList<Text>(
@@ -142,6 +134,7 @@ void main() {
     await start(tester);
     await setUpFolder(tester);
     await tap(tester, find.text('Lata Mangeshkar'));
+    await tap(tester, find.text('Play'));
     final before = player.current.value;
     final bar = tester.getRect(find.byType(Scrollbar));
     for (final x in [4.0, 20.0, 44.0]) {
@@ -186,6 +179,9 @@ void main() {
     await setUpFolder(tester);
     await tap(tester, find.text('Lata Mangeshkar'));
     expect(find.byType(StationScreen), findsOneWidget);
+    expect(player.station.value, isNull);
+    expect(player.output.playing.value, isFalse);
+    await tap(tester, find.text('Play'));
     expect(player.station.value!.name, 'Lata Mangeshkar');
     expect(player.output.playing.value, isTrue);
 
@@ -228,7 +224,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(StationScreen), findsNothing);
 
-    // Opening the station that is on does not start it again.
+    // Looking at another station leaves the music alone.
+    await tap(tester, find.text('Kishore Kumar'));
+    expect(player.current.value, last);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Lata Mangeshkar'));
     expect(player.current.value, last);
 
@@ -251,12 +251,9 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await start(tester, size: size);
       await setUpFolder(tester);
-      for (final view in [BrowseView.small, BrowseView.list, BrowseView.big]) {
-        await show(tester, view);
-        await tap(tester, find.text('Movies'));
-        await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
-      }
+      await tap(tester, find.text('Movies'));
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       await tap(tester, find.byTooltip('Search'));
       await tester.enterText(find.byType(TextField), 'dil');
       await tester.pumpAndSettle();
@@ -265,7 +262,7 @@ void main() {
         more,
         60,
         scrollable: find.descendant(
-          of: find.byType(ListView),
+          of: find.byType(CustomScrollView),
           matching: find.byType(Scrollable),
         ),
       );
@@ -282,9 +279,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tap(tester, find.text('Lata Mangeshkar'));
-      for (final view in [BrowseView.small, BrowseView.list, BrowseView.big]) {
-        await show(tester, view);
-      }
       final longest = stations.first.songs.reduce(
         (a, b) =>
             a.title.length + a.about.length >= b.title.length + b.about.length
@@ -314,6 +308,8 @@ void main() {
     await tap(tester, find.text('Most songs first'));
     await tap(tester, find.text('Hum Aapke Hain Koun'));
     expect(find.byType(StationScreen), findsOneWidget);
+    expect(player.station.value, isNull);
+    await tap(tester, find.text('Play'));
     expect(player.station.value!.songs, hasLength(12));
 
     // From a Lata song, its film opens without changing what plays.
@@ -335,7 +331,11 @@ void main() {
     await setUpFolder(tester);
     await tap(tester, find.text('Movies'));
     await tap(tester, find.text(app.movies.first.name));
-    expect(player.station.value, app.movies.first);
+    expect(player.station.value, isNull);
+    expect(
+      tester.widget<StationSongs>(find.byType(StationSongs)).station,
+      app.movies.first,
+    );
     expect(find.byType(StationSongs), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -343,28 +343,25 @@ void main() {
     expect(find.byType(StationsScreen), findsOneWidget);
   });
 
-  testWidgets('the chosen view is used everywhere and remembered', (
-    tester,
-  ) async {
+  testWidgets('stations and songs are in two equal columns', (tester) async {
     await start(tester);
     await setUpFolder(tester);
-    for (final (name, view) in [
-      ('Small tiles', BrowseView.small),
-      ('List', BrowseView.list),
-    ]) {
-      await tap(tester, find.byTooltip('View'));
-      await tap(tester, find.text(name));
-      expect(app.view, view);
-      await tap(tester, find.text('Lata Mangeshkar'));
-      expect(
-        tester.widget<BrowseTile>(find.byType(BrowseTile).first).view,
-        view,
-      );
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
+    List<Rect> check() {
+      final all = [
+        for (final e in find.byType(BrowseItem).evaluate())
+          tester.getRect(find.byWidget(e.widget)),
+      ];
+      for (final item in all) {
+        expect(item.width, moreOrLessEquals(all.first.width));
+        expect(item.height, moreOrLessEquals(all.first.height));
+      }
+      expect({for (final item in all) item.left.round()}, hasLength(2));
+      return all;
     }
-    await start(tester);
-    expect(app.view, BrowseView.list);
+
+    final home = check();
+    await tap(tester, find.text('Lata Mangeshkar'));
+    expect(check().first.height, home.first.height);
   });
 
   testWidgets('phone: search plays a song, and opens a film', (tester) async {
@@ -381,7 +378,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'aradhana');
     await tester.pumpAndSettle();
     await tap(tester, find.text('Aradhana').first);
-    expect(player.station.value!.name, 'Aradhana');
+    expect(find.widgetWithText(AppBar, 'Aradhana'), findsOneWidget);
+    expect(player.station.value!.name, 'Lata Mangeshkar');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.byType(SearchScreen), findsOneWidget);
@@ -400,7 +398,11 @@ void main() {
     await tap(tester, find.text('Mukesh').first);
     expect(find.byType(SearchScreen), findsNothing);
     expect(find.byType(StationSongs), findsOneWidget);
-    expect(player.station.value!.name, 'Mukesh');
+    expect(
+      tester.widget<StationSongs>(find.byType(StationSongs)).station.name,
+      'Mukesh',
+    );
+    expect(player.station.value, isNull);
   });
 
   testWidgets('tab: songs appear beside the stations', (tester) async {
@@ -410,6 +412,10 @@ void main() {
     expect(find.byType(StationScreen), findsNothing);
     expect(find.byType(StationSongs), findsOneWidget);
     expect(find.text('Kishore Kumar'), findsOneWidget);
-    expect(player.station.value!.name, 'Mukesh');
+    expect(
+      tester.widget<StationSongs>(find.byType(StationSongs)).station.name,
+      'Mukesh',
+    );
+    expect(player.station.value, isNull);
   });
 }

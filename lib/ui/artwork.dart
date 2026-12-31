@@ -17,7 +17,7 @@ class RecordArt extends StatelessWidget {
     return ExcludeSemantics(
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Color(light ? 0xFFE6E8EC : 0xFF292B2F),
+          color: _backing(Theme.of(context).brightness),
           borderRadius: BorderRadius.circular(radius),
         ),
         child: CustomPaint(
@@ -117,3 +117,32 @@ IconData stationIcon(Station station) => switch (station.name) {
     _ => Icons.mic_none,
   },
 };
+
+/// A grey icon where songs have the record.
+class IconArt extends StatelessWidget {
+  const IconArt(this.icon, {super.key, this.radius = 10});
+
+  final IconData icon;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _backing(theme.brightness),
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) => Icon(
+          icon,
+          size: box.biggest.shortestSide * 0.45,
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+}
+
+Color _backing(Brightness brightness) =>
+    Color(brightness == Brightness.light ? 0xFFE6E8EC : 0xFF292B2F);

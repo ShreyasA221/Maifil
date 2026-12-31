@@ -1,6 +1,6 @@
 # Maifil
 
-Private, offline Android player for a Carvaan song collection. Tap a station and it plays. See [CLAUDE.md](CLAUDE.md) for the full plan.
+Private, offline Android player for a Carvaan song collection. Pick a station and play. See [CLAUDE.md](CLAUDE.md) for the full plan.
 
 ## Develop
 

@@ -1,6 +1,6 @@
 # Maifil
 
-A private, offline Android player, written in Flutter, for one person's Carvaan 2.0 Hindi song collection. You open it, tap a station, and it plays. Installed from an APK, not the Play Store.
+A private, offline Android player, written in Flutter, for one person's Carvaan 2.0 Hindi song collection. You open it, tap a station, and play it. Installed from an APK, not the Play Store.
 
 **This replaces the earlier plan** for a general music library. Do not build a library, folder scan, song sorting, tag reading, editing, playlists or extra collections. If `assets/catalogue.json` is in the repo, delete it: `assets/stations.json` replaces it.
 
@@ -38,10 +38,10 @@ The devotional stations (Shakti, Spiritual) and Sufi are left out on purpose. Th
 
 ## Screens
 
-1. **Stations (home):** every station as a tile, under its group heading. Tapping one starts it playing and opens it.
-   A **Movies** tile above the stations opens every film (film songs only) as a tile, A to Z or most songs first. A film works like a station. One view button offers big tiles, small tiles or a list, everywhere.
+1. **Stations (home):** every station in the list, under its group heading. Tapping one opens it and must not start playing; only Play, Shuffle or a song does. Films are the same.
+   A **Movies** entry above the stations opens every film (film songs only), A to Z or most songs first. A film works like a station. Stations, films, songs and search results all use one two-column list (more columns on a tab). He rejected tiles and a choice of views, so do not bring them back.
    A search button finds stations, films and songs (by title, film or singer), with loose spelling. A song found this way plays on into its singer's station. Do not remove search.
-2. **Station:** its songs as tiles, A to Z by default or in songlist order, with play and shuffle. Tapping a song plays from there in the order shown. Geetmala always keeps songlist order. The scrollbar is always visible, can be dragged, and shows the letter (or song number) it has reached.
+2. **Station:** its songs, A to Z by default or in songlist order, with play and shuffle. Tapping a song plays from there in the order shown. Geetmala always keeps songlist order. The scrollbar is always visible, can be dragged, and shows the letter (or song number) it has reached.
 3. **Now playing:** the cover picture inside the song file, or a plain grey record (he rejected initials and coloured tiles), title, film (tapping it opens that film), singers, seek, previous, next, shuffle, repeat. A mini player sits at the bottom of the other screens.
 4. **Settings:** change song folder, and theme (light, dark, system).
 

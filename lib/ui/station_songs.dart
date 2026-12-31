@@ -6,18 +6,6 @@ import 'browse.dart';
 import 'mini_player.dart';
 import 'scope.dart';
 
-/// Plays a station or film from the top, or anywhere when shuffling. Looking
-/// at the one that is already on does not restart it.
-void startStation(BuildContext context, Station station) {
-  final player = Scope.of(context).player;
-  ScaffoldMessenger.of(context).removeCurrentSnackBar();
-  if (player.station.value != station) {
-    player.playStation(station);
-  } else if (!player.output.playing.value) {
-    player.toggle();
-  }
-}
-
 /// One station or film on a phone.
 class StationScreen extends StatelessWidget {
   const StationScreen(this.station, {super.key});
@@ -85,8 +73,6 @@ class StationSongs extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // On a tab the app bar already has one.
-                  if (!heading) const ViewButton(),
                   if (station.canSort)
                     PopupMenuButton<bool>(
                       tooltip: 'Order',
@@ -105,13 +91,13 @@ class StationSongs extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: BrowseGrid(
+              child: BrowseList(
                 storageId:
                     'songs/${station.group}/${station.name}/$alphabetical',
                 count: songs.length,
                 labelAt: (i) =>
                     alphabetical ? songs[i].title[0].toUpperCase() : '${i + 1}',
-                itemBuilder: (context, i, view) {
+                itemBuilder: (context, i) {
                   final song = songs[i];
                   final singers = song.singers.join(', ');
                   return ListenableBuilder(
@@ -123,9 +109,8 @@ class StationSongs extends StatelessWidget {
                       final playing =
                           player.current.value == song &&
                           player.station.value == station;
-                      return BrowseTile(
-                        view: view,
-                        art: (radius) => RecordArt(radius: radius),
+                      return BrowseItem(
+                        art: const RecordArt(),
                         title: song.title,
                         // Repeating the film on each of its songs says nothing.
                         subtitle: station.isMovie
