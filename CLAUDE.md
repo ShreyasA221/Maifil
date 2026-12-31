@@ -51,7 +51,7 @@ Playback must continue with the screen off and support lock-screen, notification
 
 ## Look
 
-Follow Carvaan's way of working, station first, but not its artwork: no Saregama or Carvaan names, logos or copied product design.
+Follow Carvaan's way of working, station first, but not its artwork: no Saregama or Carvaan names, logos or copied product design. The app's own logo is a white record with a play sign on blue: `lib/ui/logo.dart` and the launcher icon in `res` are the same drawing, so change both together.
 
 Clean Material 3 with Roboto, neutral surfaces and one blue accent. He rejected a retro-radio look, so no dials, textures or gradients. `design/reference.html` shows the approved style, though not the screens to build.
 

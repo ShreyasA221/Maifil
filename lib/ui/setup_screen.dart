@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'logo.dart';
 import 'scope.dart';
 
 /// Shown once, until the song folder has been chosen.
@@ -20,7 +21,7 @@ class SetupScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Maifil', style: theme.textTheme.headlineLarge),
+                  AppName(logoSize: 48, style: theme.textTheme.headlineLarge),
                   const SizedBox(height: 16),
                   Text(
                     'Choose your main song folder, the one that contains ARTIST and GEETMALA.',

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../stations.dart';
 import 'artwork.dart';
 import 'browse.dart';
+import 'logo.dart';
 import 'mini_player.dart';
 import 'movies_screen.dart';
 import 'scope.dart';
@@ -62,7 +63,7 @@ class _StationsScreenState extends State<StationsScreen> {
           },
           child: Scaffold(
             appBar: AppBar(
-              title: const Text('Maifil'),
+              title: const AppName(logoSize: 30),
               actions: [
                 IconButton(
                   tooltip: 'Search',
