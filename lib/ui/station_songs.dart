@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../player.dart';
 import '../stations.dart';
 import 'artwork.dart';
 import 'browse.dart';
@@ -59,17 +60,11 @@ class StationSongs extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         FilledButton.icon(
-                          onPressed: () =>
-                              player.playStation(station, shuffled: false),
+                          onPressed: () => player.playStation(station),
                           icon: const Icon(Icons.play_arrow),
                           label: const Text('Play'),
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              player.playStation(station, shuffled: true),
-                          icon: const Icon(Icons.shuffle),
-                          label: const Text('Shuffle'),
-                        ),
+                        _ShuffleSwitch(player),
                       ],
                     ),
                   ),
@@ -129,6 +124,36 @@ class StationSongs extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Turns shuffle on or off without starting anything. It is the same setting as
+/// in Now playing.
+class _ShuffleSwitch extends StatelessWidget {
+  const _ShuffleSwitch(this.player);
+
+  final Player player;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return ValueListenableBuilder(
+      valueListenable: player.shuffle,
+      builder: (context, on, _) => Semantics(
+        toggled: on,
+        child: OutlinedButton.icon(
+          onPressed: player.toggleShuffle,
+          style: OutlinedButton.styleFrom(
+            backgroundColor: on ? colors.secondaryContainer : null,
+            foregroundColor: on
+                ? colors.onSecondaryContainer
+                : colors.onSurfaceVariant,
+          ),
+          icon: const Icon(Icons.shuffle),
+          label: Text(on ? 'Shuffle on' : 'Shuffle off'),
+        ),
+      ),
     );
   }
 }

@@ -73,7 +73,8 @@ void main() {
   });
 
   test('shuffle plays every song once', () async {
-    await player.playStation(station, shuffled: true);
+    player.toggleShuffle();
+    await player.playStation(station);
     for (var i = 0; i < 4; i++) {
       await end();
     }

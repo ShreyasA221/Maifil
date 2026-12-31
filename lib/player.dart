@@ -75,8 +75,7 @@ class Player {
   Duration _saved = Duration.zero;
 
   /// Starts at [first] or, without it, at the top or anywhere when shuffling.
-  Future<void> playStation(Station from, {Song? first, bool? shuffled}) async {
-    if (shuffled != null) shuffle.value = shuffled;
+  Future<void> playStation(Station from, {Song? first}) async {
     station.value = from;
     _failures = 0;
     _arrange(first);

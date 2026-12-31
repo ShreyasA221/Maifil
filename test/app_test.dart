@@ -381,6 +381,32 @@ void main() {
     });
   }
 
+  testWidgets('shuffle is a switch, and off means in order', (tester) async {
+    await start(tester);
+    await setUpFolder(tester);
+    await tap(tester, find.text('Lata Mangeshkar'));
+    await tap(tester, find.text('Shuffle off'));
+    expect(player.shuffle.value, isTrue);
+    expect(player.current.value, isNull);
+    await tap(tester, find.text('Play'));
+    expect(player.shuffle.value, isTrue);
+
+    // Turning it off keeps the song, and the next one follows it in the list.
+    final song = player.current.value!;
+    await tap(tester, find.text('Shuffle on'));
+    expect(find.text('Shuffle off'), findsOneWidget);
+    expect(player.current.value, song);
+    await tap(tester, find.byTooltip('Next'));
+    final songs = stations.first.inOrder(alphabetical: true);
+    expect(
+      player.current.value,
+      songs[(songs.indexOf(song) + 1) % songs.length],
+    );
+
+    await tap(tester, find.text('Play'));
+    expect(player.current.value, songs.first);
+  });
+
   testWidgets('swiping changes the song and the volume', (tester) async {
     await start(tester);
     await setUpFolder(tester);
