@@ -40,6 +40,7 @@ The devotional stations (Shakti, Spiritual) and Sufi are left out on purpose. Th
 
 1. **Stations (home):** every station as a tile, under its group heading. Tapping one starts it playing and opens it.
    A **Movies** tile above the stations opens every film (film songs only) as a tile, A to Z or most songs first. A film works like a station. One view button offers big tiles, small tiles or a list, everywhere.
+   A search button finds stations, films and songs (by title, film or singer), with loose spelling. A song found this way plays on into its singer's station. Do not remove search.
 2. **Station:** its songs as tiles, A to Z by default or in songlist order, with play and shuffle. Tapping a song plays from there in the order shown. Geetmala always keeps songlist order. The scrollbar is always visible, can be dragged, and shows the letter (or song number) it has reached.
 3. **Now playing:** the cover picture inside the song file, or a plain grey record (he rejected initials and coloured tiles), title, film (tapping it opens that film), singers, seek, previous, next, shuffle, repeat. A mini player sits at the bottom of the other screens.
 4. **Settings:** change song folder, and theme (light, dark, system).

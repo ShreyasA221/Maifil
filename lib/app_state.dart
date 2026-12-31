@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'folder.dart';
+import 'search.dart';
 import 'stations.dart';
 import 'store.dart';
 
@@ -25,6 +26,16 @@ class AppState extends ChangeNotifier {
     for (final m in movies)
       for (final s in m.songs) s: m,
   };
+
+  late final search = Search(stations, movies);
+  late final Map<Song, Station> _stationOf = {
+    for (final station in stations.reversed)
+      for (final s in station.songs) s: station,
+  };
+
+  /// The first station with a song, usually its singer's. A song found by
+  /// searching plays there, so that music follows it.
+  Station stationOf(Song song) => _stationOf[song]!;
 
   /// The film a song is from, if it is a film song.
   Station? movieOf(Song song) => _movieOf[song];

@@ -11,6 +11,7 @@ import 'package:maifil/store.dart';
 import 'package:maifil/ui/browse.dart';
 import 'package:maifil/ui/movies_screen.dart';
 import 'package:maifil/ui/quick_scroll.dart';
+import 'package:maifil/ui/search_screen.dart';
 import 'package:maifil/ui/settings_screen.dart';
 import 'package:maifil/ui/setup_screen.dart';
 import 'package:maifil/ui/station_songs.dart';
@@ -256,6 +257,24 @@ void main() {
         await tester.tap(find.byType(BackButton));
         await tester.pumpAndSettle();
       }
+      await tap(tester, find.byTooltip('Search'));
+      await tester.enterText(find.byType(TextField), 'dil');
+      await tester.pumpAndSettle();
+      final more = find.textContaining(RegExp(r'^Show \d+ more$'));
+      await tester.scrollUntilVisible(
+        more,
+        60,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.ensureVisible(more);
+      await tester.pumpAndSettle();
+      await tap(tester, more);
+      expect(more, findsNothing);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Lata Mangeshkar'),
         80,
@@ -346,6 +365,42 @@ void main() {
     }
     await start(tester);
     expect(app.view, BrowseView.list);
+  });
+
+  testWidgets('phone: search plays a song, and opens a film', (tester) async {
+    await start(tester);
+    await setUpFolder(tester);
+    await tap(tester, find.byTooltip('Search'));
+    await tester.enterText(find.byType(TextField), 'lag ja gale');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Lag Ja Gale Se Phir'));
+    expect(player.current.value!.title, 'Lag Ja Gale Se Phir');
+    expect(player.station.value!.name, 'Lata Mangeshkar');
+    expect(find.byType(SearchScreen), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'aradhana');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Aradhana').first);
+    expect(player.station.value!.name, 'Aradhana');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchScreen), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'xxxxqq');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Nothing found'), findsOneWidget);
+  });
+
+  testWidgets('tab: a station found opens beside the others', (tester) async {
+    await start(tester, size: const Size(1280, 800));
+    await setUpFolder(tester);
+    await tap(tester, find.byTooltip('Search'));
+    await tester.enterText(find.byType(TextField), 'mukesh');
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('Mukesh').first);
+    expect(find.byType(SearchScreen), findsNothing);
+    expect(find.byType(StationSongs), findsOneWidget);
+    expect(player.station.value!.name, 'Mukesh');
   });
 
   testWidgets('tab: songs appear beside the stations', (tester) async {

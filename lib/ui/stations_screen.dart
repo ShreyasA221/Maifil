@@ -7,6 +7,7 @@ import 'browse.dart';
 import 'mini_player.dart';
 import 'movies_screen.dart';
 import 'scope.dart';
+import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'station_songs.dart';
 
@@ -39,10 +40,16 @@ class _StationsScreenState extends State<StationsScreen> {
     if (!wide) open(context, const MoviesScreen());
   }
 
+  Future<void> _search() async {
+    final chosen = await Navigator.of(context)
+        .push(MaterialPageRoute<Station>(builder: (_) => const SearchScreen()));
+    if (chosen != null && mounted) _tap(chosen, wide: isTab(context));
+  }
+
   @override
   Widget build(BuildContext context) {
     final scope = Scope.of(context);
-    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final wide = isTab(context);
     return ValueListenableBuilder(
       valueListenable: scope.player.station,
       builder: (context, playing, _) {
@@ -58,6 +65,11 @@ class _StationsScreenState extends State<StationsScreen> {
             appBar: AppBar(
               title: const Text('Maifil'),
               actions: [
+                IconButton(
+                  tooltip: 'Search',
+                  onPressed: _search,
+                  icon: const Icon(Icons.search),
+                ),
                 const ViewButton(),
                 IconButton(
                   tooltip: 'Settings',

@@ -23,6 +23,9 @@ class Scope extends InheritedWidget {
   bool updateShouldNotify(Scope old) => app != old.app || player != old.player;
 }
 
+/// Wide enough to show stations beside the songs.
+bool isTab(BuildContext context) => MediaQuery.sizeOf(context).width >= 840;
+
 void open(BuildContext context, Widget screen) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 

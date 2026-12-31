@@ -66,7 +66,14 @@ void main() {
 
   test('movies hold every film song once, and no albums', () {
     final movies = moviesOf(stations);
-    expect(movies, hasLength(1023));
+    expect(movies, hasLength(1021));
+    int songsIn(String film) =>
+        movies.singleWhere((m) => m.name == film).songs.length;
+    expect(songsIn('1942 A Love Story'), 7);
+    expect(songsIn('Naya Daur'), 7);
+    // Two different films, not a misspelling.
+    expect(songsIn('Sharaabi'), 5);
+    expect(songsIn('Sharabi'), 3);
     final songs = [for (final m in movies) ...m.songs];
     expect(songs, hasLength(2822));
     expect(songs.toSet(), hasLength(2822));
